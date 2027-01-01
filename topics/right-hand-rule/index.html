@@ -46,7 +46,7 @@
   }
   .recap-strip b { color: var(--accent-secondary-fg); }
 
-  .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+  .mode-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
   .mode-tabs .chip { border-width: var(--border-w-sm); padding: var(--space-2) var(--space-3); font: 800 var(--fs-label) var(--font); line-height: 1.25; min-height: var(--space-6); }
 
   @media (max-width: 899px) { .mode-tabs .chip { padding-inline: var(--space-2); } }
@@ -109,7 +109,7 @@
     </div>
     <span class="badge-level is-filled">ม.ปลาย</span>
   </div>
-  <p class="topic-desc">เลือกสถานการณ์ กำหนดทิศของเวกเตอร์ แล้วดูมือขวา 3 มิติ ชี้นิ้ว–วนนิ้ว–หัวแม่มือบอกคำตอบ แบบ realtime</p>
+  <p class="topic-desc">เลือกสถานการณ์ กำหนดทิศของเวกเตอร์ แล้วดูมือขวา 3 มิติ หัวแม่มือชี้คำตอบให้ แบบ realtime</p>
 
   <div class="sim-row">
     <!-- 2. โซน simulation -->
@@ -135,7 +135,6 @@
         <div class="mode-tabs" id="modeTabs">
           <button type="button" class="chip is-active" data-mode="force">แรงแม่เหล็ก</button>
           <button type="button" class="chip" data-mode="field">สนามแม่เหล็กรอบลวด</button>
-          <button type="button" class="chip" data-mode="torque">ทอร์ก/โมเมนตัมเชิงมุม</button>
         </div>
 
         <div id="panelBody"></div>
@@ -159,37 +158,24 @@
       <span class="equation-card__label">สนามแม่เหล็กรอบลวดตัวนำตรง</span>
       <span class="equation-card__formula">B = μ<sub>0</sub>I / (2πr)</span>
     </div>
-    <div class="equation-card" data-eq="torque">
-      <span class="equation-card__label">ทอร์ก</span>
-      <span class="equation-card__formula">τ = rF sin θ<span class="eq-vec"><span class="vec">τ</span> = <span class="vec">r</span> × <span class="vec">F</span></span></span>
-    </div>
-    <div class="equation-card" data-eq="angular">
-      <span class="equation-card__label">โมเมนตัมเชิงมุม</span>
-      <span class="equation-card__formula">L = Iω<span class="eq-vec"><span class="vec">L</span> = I<span class="vec">ω</span></span></span>
-    </div>
   </div>
 
   <div class="concept">
     <h2>คำอธิบายแนวคิด</h2>
     <p>
-      กฎมือขวาใช้หาทิศของเวกเตอร์ที่ตั้งฉากกับระนาบของเวกเตอร์อีกสองตัว ใช้ท่าเดียวกันทุกครั้ง คือ
-      <b>ชี้นิ้วทั้งสี่ไปตามเวกเตอร์ตัวแรก → วนนิ้วไปหาเวกเตอร์ตัวที่สอง → นิ้วหัวแม่มือที่กางตั้งฉากชี้ทิศของผลลัพธ์</b>
+      กฎมือขวาใช้หาทิศของแรงแม่เหล็ก และทิศของสนามแม่เหล็กรอบลวดตัวนำ โดยใช้มือขวาจริงเป็นตัวช่วยในพื้นที่ 3 มิติ
     </p>
     <p>
-      <b>(1) แรงแม่เหล็ก</b> — นิ้วทั้งสี่ชี้ทิศความเร็ว v ของประจุ (หรือทิศกระแสไฟฟ้า I ในลวดตัวนำ) วนไปหาสนามแม่เหล็ก B
-      หัวแม่มือชี้ทิศแรง F ถ้าเป็นประจุลบ แรงจะมีทิศ<b>ตรงข้าม</b>กับหัวแม่มือ
+      <b>(1) แรงแม่เหล็ก</b> — แบมือขวา นิ้วหัวแม่มือกางตั้งฉาก ให้<b>นิ้วทั้งสี่ชี้ทิศความเร็ว v</b> ของประจุ (หรือทิศกระแสไฟฟ้า I ในลวดตัวนำ)
+      และ<b>หันฝ่ามือไปทางสนามแม่เหล็ก B</b> แล้ว<b>หัวแม่มือจะชี้ทิศแรง F</b> ถ้าเป็นประจุลบ แรงจะมีทิศ<b>ตรงข้าม</b>กับหัวแม่มือ
+      (ได้คำตอบเดียวกับการวนนิ้วทั้งสี่จาก v ไปหา B)
     </p>
     <p>
       <b>(2) สนามแม่เหล็กรอบลวดตัวนำตรง</b> — กำมือขวารอบลวดให้หัวแม่มือชี้ทิศกระแสไฟฟ้า I ทิศที่นิ้วทั้งสี่วนคือทิศของสนามแม่เหล็ก B
       ขนาดของสนามลดลงเมื่อระยะ r จากลวดเพิ่มขึ้น
     </p>
     <p>
-      <b>(3) ทอร์กและโมเมนตัมเชิงมุม</b> — ทอร์ก τ: นิ้วทั้งสี่ชี้ตามเวกเตอร์ตำแหน่ง r วนไปหาแรง F หัวแม่มือชี้ทิศทอร์ก
-      ส่วนโมเมนตัมเชิงมุม L = Iω: วนนิ้วทั้งสี่ตามทิศการหมุน หัวแม่มือชี้ทิศของ ω และ L ซึ่งมีทิศเดียวกัน
-      (I ในสมการนี้คือโมเมนต์ความเฉื่อย ไม่ใช่กระแสไฟฟ้า)
-    </p>
-    <p>
-      ขนาดของแรงแม่เหล็กและทอร์กขึ้นกับ sin θ โดย θ คือมุมระหว่างเวกเตอร์ทั้งสอง มากที่สุดเมื่อตั้งฉากกัน (θ = 90°)
+      ขนาดของแรงแม่เหล็กขึ้นกับ sin θ โดย θ คือมุมระหว่าง v (หรือ I) กับ B มากที่สุดเมื่อตั้งฉากกัน (θ = 90°)
       และเป็นศูนย์เมื่อขนานกันหรือสวนทางกัน (θ = 0° หรือ 180°)
     </p>
   </div>
@@ -223,8 +209,7 @@
   var state = {
     mode: 'force',
     force: { sourceType: 'v', dirI: '+x', dirB: '+y', charge: '+', I: 3, L: 0.4, B: 0.6, q: 2, v: 4 },
-    field: { dirI: '+y', I: 5, r: 0.1 },
-    torque: { kind: 'torque', dirR: '+x', dirF: '+y', r: 0.3, mag: 6, dirW: '+y', inertia: 0.5, omega: 4 }
+    field: { dirI: '+y', I: 5, r: 0.1 }
   };
 
   var panelBody = document.getElementById('panelBody');
@@ -250,7 +235,7 @@
     tileGridEl.classList.add('tile-grid--single');
   }
 
-  /* สีตามบทบาทบนมือ: first = เวกเตอร์ตัวแรก (นิ้วทั้งสี่), second = ตัวที่สอง (ปลายนิ้ววนไปหา) — ผลลัพธ์ใช้สีเดียวกับ tile คำตอบ */
+  /* สีตามบทบาทบนมือ: first = เวกเตอร์ตัวแรก (นิ้วทั้งสี่), second = ตัวที่สอง (ฝ่ามือหันไปหา) — ผลลัพธ์ใช้สีเดียวกับ tile คำตอบ */
   var ROLE_TOKEN = { first: 'secondary', second: 'primary' };
   function vecGroup(title, role, selected, colorRole) {
     var t = ROLE_TOKEN[colorRole];
@@ -284,20 +269,10 @@
         ? numField('numQ', 'ประจุ q (C)', f.q, 0.1) + numField('numV', 'ความเร็ว v (m/s)', f.v, 0.5)
         : numField('numI', 'กระแส I (A)', f.I, 0.1) + numField('numL', 'ความยาว L (m)', f.L, 0.05)) +
         numField('numB', 'สนาม B (T)', f.B, 0.1) + '</div>';
-    } else if (state.mode === 'field') {
+    } else {
       var fl = state.field;
       html += vecGroup('ทิศของกระแสไฟฟ้า I', 'dirI', fl.dirI, 'first') + DIR_NOTE;
       html += '<div class="numrow">' + numField('numI2', 'กระแส I (A)', fl.I, 0.5) + numField('numR', 'ระยะจากลวด r (m)', fl.r, 0.01) + '</div>';
-    } else {
-      var t = state.torque;
-      html += '<div class="field-row">' + seg('kind', [['torque', 'ทอร์ก (τ)'], ['angular', 'โมเมนตัมเชิงมุม (L)']], t.kind) + '</div>';
-      if (t.kind === 'torque') {
-        html += '<div class="vec-row">' + vecGroup('ทิศของตำแหน่ง r', 'dirR', t.dirR, 'first') + vecGroup('ทิศของแรง F', 'dirF', t.dirF, 'second') + '</div>' + DIR_NOTE;
-        html += '<div class="numrow">' + numField('numR3', 'ระยะ r (m)', t.r, 0.05) + numField('numF3', 'แรง F (N)', t.mag, 0.5) + '</div>';
-      } else {
-        html += vecGroup('ทิศของความเร็วเชิงมุม ω', 'dirW', t.dirW, 'first') + DIR_NOTE;
-        html += '<div class="numrow">' + numField('numInertia', 'โมเมนต์ความเฉื่อย I (kg m²)', t.inertia, 0.1) + numField('numOmega', 'ความเร็วเชิงมุม ω (rad/s)', t.omega, 0.5) + '</div>';
-      }
     }
     panelBody.innerHTML = html;
   }
@@ -337,13 +312,13 @@
     return Math.abs(v.z) > 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
   }
 
-  /* ท่า "ชี้–วน–หัวแม่มือ" : result = first × second (นิ้วทั้งสี่ = first, วนไปหา second, หัวแม่มือ = result)
+  /* ท่า "แบมือ" : result = first × second (นิ้วทั้งสี่ = first, ฝ่ามือหันไปทาง second, หัวแม่มือ = result)
      คืนค่าทิศของผลลัพธ์ หรือ null ถ้าเวกเตอร์ทั้งสองขนานกัน */
   function applyCross(first, second, names, reversed) {
     var X = new THREE.Vector3().crossVectors(first, second), parallel = X.lengthSq() < 1e-6;
     if (parallel) X.crossVectors(first, palmFor(first));
     sim.setBasis(X, first, new THREE.Vector3().crossVectors(X, first));
-    sim.setPose(parallel ? 'point' : 'sweep');
+    sim.setPose('open');
     sim.setGrip(null);
     sim.setVector('fingers', { text: names[0], role: 'first' });
     sim.setVector('palm', { text: names[1], role: 'second', place: !parallel ? 'normal' : first.dot(second) > 0 ? 'along' : 'against' });
@@ -375,12 +350,12 @@
       resultText = dir
         ? 'F = ' + value.toFixed(2) + ' N ทิศ' + dirLabelFromVector(dir) + (neg ? ' (ตรงข้ามหัวแม่มือ เพราะเป็นประจุลบ)' : ' (ตามหัวแม่มือ)')
         : 'F = 0 — ' + first + ' ขนานกับ B (sin θ = 0) จึงไม่มีแรงแม่เหล็ก';
-      recap = 'นิ้วทั้งสี่ชี้ทิศ ' + first + ' → วนไปหา B → หัวแม่มือชี้ทิศ F' + (neg ? ' แล้วกลับทิศ เพราะเป็นประจุลบ' : '');
+      recap = 'นิ้วทั้งสี่ชี้ทิศ ' + first + ' · ฝ่ามือหันไปทาง B · หัวแม่มือชี้ทิศ F' + (neg ? ' แล้วกลับทิศ เพราะเป็นประจุลบ' : '');
       showAngle(a, b, first + ' กับ B');
       eq = isV ? 'force-v' : 'force-I';
     }
 
-    else if (state.mode === 'field') {
+    else {
       var fl = state.field;
       dir = dirVec(fl.dirI);
       applyGrip(dir, { text: 'I', role: 'first' }, { text: 'B', role: 'second' });
@@ -391,33 +366,6 @@
       recap = 'กำมือรอบลวด หัวแม่มือชี้ทิศ I → นิ้วทั้งสี่วนตามทิศ B';
       hideAngle();
       eq = 'field';
-    }
-
-    else if (state.torque.kind === 'torque') {
-      var t = state.torque, r = dirVec(t.dirR), F = dirVec(t.dirF);
-      dir = applyCross(r, F, ['r', 'F', 'τ'], false);
-      label = 'ขนาดทอร์ก τ';
-      unit = 'N m';
-      value = dir ? t.r * t.mag : 0;
-      resultText = dir
-        ? 'τ = ' + value.toFixed(2) + ' N m ทิศ' + dirLabelFromVector(dir) + ' (ตามหัวแม่มือ)'
-        : 'τ = 0 — r ขนานกับ F (sin θ = 0) จึงไม่เกิดทอร์ก';
-      recap = 'นิ้วทั้งสี่ชี้ทิศ r → วนไปหา F → หัวแม่มือชี้ทิศ τ';
-      showAngle(r, F, 'r กับ F');
-      eq = 'torque';
-    }
-
-    else {
-      var w = state.torque;
-      dir = dirVec(w.dirW);
-      applyGrip(dir, { text: 'L', role: 'result' }, { text: 'ω', role: 'first' });
-      label = 'ขนาดโมเมนตัมเชิงมุม L';
-      unit = 'kg m²/s';
-      value = w.inertia * w.omega;
-      resultText = 'L = ' + value.toFixed(2) + ' kg m²/s ทิศ' + dirLabelFromVector(dir) + ' (ทิศเดียวกับ ω)';
-      recap = 'นิ้วทั้งสี่วนตามทิศการหมุน → หัวแม่มือชี้ทิศ ω และ L';
-      hideAngle();
-      eq = 'angular';
     }
 
     tileLabelEl.textContent = label;
@@ -443,13 +391,8 @@
       else if (role === 'dirB') state.force.dirB = key;
       else if (role === 'sourceType') state.force.sourceType = key;
       else if (role === 'charge') state.force.charge = key;
-    } else if (state.mode === 'field') {
-      if (role === 'dirI') state.field.dirI = key;
     } else {
-      if (role === 'dirR') state.torque.dirR = key;
-      else if (role === 'dirF') state.torque.dirF = key;
-      else if (role === 'dirW') state.torque.dirW = key;
-      else if (role === 'kind') state.torque.kind = key;
+      if (role === 'dirI') state.field.dirI = key;
     }
     renderPanel();
     computeAndApply();
@@ -468,10 +411,6 @@
     else if (role === 'numV') state.force.v = val;
     else if (role === 'numI2') state.field.I = val;
     else if (role === 'numR') state.field.r = val;
-    else if (role === 'numR3') state.torque.r = val;
-    else if (role === 'numF3') state.torque.mag = val;
-    else if (role === 'numInertia') state.torque.inertia = val;
-    else if (role === 'numOmega') state.torque.omega = val;
     computeAndApply();
     Sync.changed('state');
   });

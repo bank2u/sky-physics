@@ -6,7 +6,7 @@
    ใช้ design token เท่านั้น (สี resolve จาก CSS custom property ตอน runtime) ห้ามฝัง hex ตรงๆ
    ต้องโหลด shared/vendor/three.min.js และ shared/sim/hand3d.js ก่อนไฟล์นี้
 
-   แกนของมือ: X = นิ้วหัวแม่มือ, Y = นิ้วทั้งสี่ (เหยียด), Z = ทิศที่ฝ่ามือหันไป → งอนิ้วจาก Y ไปหา Z ได้ X = Y × Z
+   แกนของมือ: X = นิ้วหัวแม่มือ, Y = นิ้วทั้งสี่ (เหยียด), Z = ทิศที่ฝ่ามือหันไป → X = Y × Z
    แกนของโลก: +x ขวา, +y บน, +z พุ่งออกจากจอ (เมื่อมองจากด้านหน้า) */
 (function () {
   'use strict';
@@ -155,9 +155,8 @@
 
   /* ท่ามือ: มุมงอข้อนิ้ว [โคน, กลาง, ปลาย] (องศา) */
   var POSES = {
-    point: [0, 2, 2],     // เหยียด ชี้เวกเตอร์ตัวแรก
-    sweep: [30, 38, 22],  // ปลายนิ้ววนไปหาเวกเตอร์ตัวที่สอง
-    grip: [50, 80, 45]    // กำรอบเส้นลวด/แกนหมุน
+    open: [0, 2, 2],    // แบมือ นิ้วเหยียด
+    grip: [50, 80, 45]  // กำรอบเส้นลวด/แกนหมุน
   };
 
   /* มุมกล้องสำเร็จรูป (องศา): theta = หันรอบแกนตั้ง, phi = มุมก้มจากแกนตั้ง */
@@ -365,7 +364,7 @@
     /* เลื่อนมือให้ "มือ + เวกเตอร์ทั้งชุด" อยู่กลางฉากเสมอ — กล้องจึงไม่ต้องขยับตอนเปลี่ยนทิศ และไม่มีอะไรหลุดขอบ */
     var center = new THREE.Vector3(), curCenter = new THREE.Vector3();
     function recenter() {
-      var box = new THREE.Box3().setFromPoints([hand.at(-44, -24, -14), hand.at(40, 150, 50)]);
+      var box = new THREE.Box3().setFromPoints([hand.at(-44, -24, -14), hand.at(122, 150, 50)]);
       Object.keys(vectors).forEach(function (k) {
         var v = vectors[k];
         if (v.group.visible) box.expandByPoint(v.group.position.clone().addScaledVector(v.dir, v.len + 0.7)); // + ที่ว่างของป้ายชื่อ
@@ -405,12 +404,11 @@
       v.label.userData.draw(v.text, COLORS[v.role + 'Text'], COLORS, v.labelOpts);
     }
 
-    /* ---------- ลูกศรโค้งบอกทิศวนนิ้ว (จากเวกเตอร์ตัวแรกไปตัวที่สอง) ---------- */
-    function ring(radius, from, to, cones, mat) {
+    /* ---------- วงแหวนลูกศรบอกทิศวนรอบแกนหัวแม่มือ ---------- */
+    function ring(radius, cones, mat) {
       var g = new THREE.Group();
       [[0.042, 0.13, outlineMat], [0.02, 0.095, mat]].forEach(function (p, outer) {
-        var torus = new THREE.Mesh(new THREE.TorusGeometry(radius, p[0], 10, 72, to - from), p[2]);
-        torus.rotation.z = from;
+        var torus = new THREE.Mesh(new THREE.TorusGeometry(radius, p[0], 10, 72), p[2]);
         g.add(torus);
         cones.forEach(function (c) {
           var cone = new THREE.Mesh(new THREE.ConeGeometry(p[1], outer ? 0.24 : 0.33, 16), p[2]);
@@ -427,9 +425,6 @@
       handRoot.add(holder);
       return holder;
     }
-    var arc = ring(1.72, 12 * DEG, 66 * DEG, [66 * DEG], reg(new THREE.MeshBasicMaterial(), 'surface'));
-    arc.position.copy(hand.anchors.knuckle);
-
     /* ---------- แกนที่กำ (เส้นลวด/แกนหมุน) + วงรอบแกน ---------- */
     var gripGroup = new THREE.Group();
     handRoot.add(gripGroup);
@@ -443,7 +438,7 @@
     });
     var loopMat = reg(new THREE.MeshBasicMaterial(), 'second');
     var loops = [-84, 134].map(function (x) {
-      var l = ring(0.78, 0, Math.PI * 2, [45 * DEG, 165 * DEG, 285 * DEG], loopMat);
+      var l = ring(0.78, [45 * DEG, 165 * DEG, 285 * DEG], loopMat);
       l.position.copy(gripCenter).setX(x * hand.MM);
       gripGroup.add(l);
       return l;
@@ -464,7 +459,7 @@
 
     /* ---------- ท่ามือ ---------- */
     var targetQuaternion = new THREE.Quaternion();
-    var pose = POSES.point.slice(), targetPose = POSES.point, settled = true;
+    var pose = POSES.open.slice(), targetPose = POSES.open, settled = true;
     hand.setPose(pose);
 
     function setBasis(X, Y, Z) {
@@ -605,9 +600,6 @@
         loopLabel.position.addScaledVector(tmpB.applyQuaternion(camera.quaternion), 1.25);
         keepInFrame(loopLabel);
       }
-      // มองจากสันมือ ลูกศรโค้งจะซ้อนเป็นเส้นตรงทับเวกเตอร์ — ซ่อนไว้
-      tmpA.set(1, 0, 0).applyQuaternion(handRoot.quaternion).applyQuaternion(viewQ);
-      arc.visible = targetPose === POSES.sweep && Math.abs(tmpA.z) > 0.2;
       // ซ่อนป้ายทิศที่อยู่ในแนวสายตา (ซ้อนกันกลางจอ อ่านไม่ได้)
       tmpA.copy(camera.position).normalize();
       var compact = canvas.clientHeight < 320; // จอเล็ก: เหลือ 2 ป้ายพอให้รู้ทิศ
@@ -642,12 +634,11 @@
       }
 
       if (!settled) {
-        // ลำดับการสอน: หันมือให้นิ้วเหยียดชี้เวกเตอร์ตัวแรกก่อน แล้วค่อยงอนิ้ววนไปหาตัวที่สอง
         handRoot.quaternion.slerp(targetQuaternion, ease(7, dt));
         var aligned = handRoot.quaternion.angleTo(targetQuaternion) < 0.06;
-        var to = aligned || targetPose === POSES.grip ? targetPose : POSES.point, left = 0;
+        var left = 0;
         for (var i = 0; i < 3; i++) {
-          pose[i] += (to[i] - pose[i]) * ease(aligned ? 4.5 : 12, dt);
+          pose[i] += (targetPose[i] - pose[i]) * ease(8, dt);
           left += Math.abs(targetPose[i] - pose[i]);
         }
         curCenter.lerp(center, ease(7, dt));
@@ -673,7 +664,7 @@
     if (ro) ro.observe(canvas);
     window.addEventListener('resize', resize);
     resize();
-    setPose('point');
+    setPose('open');
     setGrip(null);
     animate(0);
 
