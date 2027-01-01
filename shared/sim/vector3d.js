@@ -161,11 +161,11 @@
 
   /* มุมกล้องสำเร็จรูป (องศา): theta = หันรอบแกนตั้ง, phi = มุมก้มจากแกนตั้ง */
   var PRESETS = {
-    '3d': { theta: 30, phi: 66 },
+    '3d': { theta: 24, phi: 70 },
     front: { theta: 0, phi: 90 }
   };
-  var PHI_MIN = 1.5 * DEG, PHI_MAX = 150 * DEG;
-  var PALM_TILT = [40, 62, 118, 140]; // มุมก้มที่ใช้หามุม "เห็นฝ่ามือ" (ไม่ซ้ำกับ PRESETS เพื่อให้แยกปุ่มที่ active ได้)
+  /* กล้องอยู่ฝั่งหน้าเสมอ: ไม่ว่าจะหมุนอย่างไร "ขวา" อยู่ทางขวาของจอ และ "บน" อยู่ข้างบน (ตรงกับปุ่มเลือกทิศ) */
+  var THETA_MAX = 70 * DEG, PHI_MIN = 15 * DEG, PHI_MAX = 120 * DEG;
   var FIT_RADIUS = 2.7, FLOOR_Y = -1.95;
 
   /* ===================== FACTORY ===================== */
@@ -205,6 +205,7 @@
     var goal = { theta: start.theta * DEG, phi: start.phi * DEG, zoom: 1 };
     var cur = { theta: goal.theta, phi: goal.phi, zoom: 1 };
 
+    function clampTheta(t) { return Math.max(-THETA_MAX, Math.min(THETA_MAX, t)); }
     function clampPhi(p) { return Math.max(PHI_MIN, Math.min(PHI_MAX, p)); }
     var labelScale = 1; // จอเตี้ย (มือถือ): ขยายป้ายให้ตัวอักษรยังอ่านออก
     function updateCamera() {
@@ -217,15 +218,12 @@
     function viewChanged() { if (options.onViewChange) options.onViewChange(); }
 
     function goTo(theta, phi) {
-      // หมุนทางที่สั้นกว่าเสมอ
-      var full = Math.PI * 2, d = (theta - cur.theta) % full;
-      if (d > Math.PI) d -= full; else if (d < -Math.PI) d += full;
-      goal.theta = cur.theta + d;
+      goal.theta = clampTheta(Math.atan2(Math.sin(theta), Math.cos(theta)));
       goal.phi = clampPhi(phi);
       dirty = true;
     }
     function orbitBy(dTheta, dPhi) {
-      goal.theta = cur.theta = cur.theta + dTheta;
+      goal.theta = cur.theta = clampTheta(cur.theta + dTheta);
       goal.phi = cur.phi = clampPhi(cur.phi + dPhi);
       updateCamera();
       viewChanged();
@@ -376,8 +374,7 @@
 
     /* setVector(part, null) = ซ่อน | { text, role: 'first'|'second'|'result', place, vector }
        part: 'fingers' | 'palm' | 'thumb'
-       place (ไม่บังคับ): thumb → 'tip' (ปลายหัวแม่มือ), 'opposite' (ตรงข้ามหัวแม่มือ), 'wire' (บนแกนที่กำ)
-                          palm  → 'normal' (ตั้งฉากฝ่ามือ), 'along' / 'against' (ขนาน/สวนทางนิ้วทั้งสี่) */
+       place (ไม่บังคับ): thumb → 'tip' (ปลายหัวแม่มือ), 'opposite' (ตรงข้ามหัวแม่มือ), 'wire' (บนแกนที่กำ) */
     function setVector(part, o) {
       var v = vectors[part];
       v.group.visible = v.label.visible = !!o;
@@ -385,9 +382,7 @@
       var a = hand.anchors, pos, dir;
       if (part === 'fingers') { pos = hand.at(6, 62, -15); dir = [0, 1, 0]; }
       else if (part === 'palm') {
-        if (o.place === 'along') { pos = hand.at(0, 40, 62); dir = [0, 1, 0]; }
-        else if (o.place === 'against') { pos = hand.at(0, 100, 62); dir = [0, -1, 0]; }
-        else { pos = a.palm; dir = [0, 0, 1]; }
+        pos = a.palm; dir = [0, 0, 1];
       } else {
         if (o.place === 'opposite') { pos = a.pinkySide; dir = [-1, 0, 0]; }
         else if (o.place === 'wire') { pos = hand.at(90, WIRE_Y, WIRE_Z); dir = [1, 0, 0]; }
@@ -475,36 +470,8 @@
     }
 
     /* ---------- มุมมอง ---------- */
-    /* มุมเฉียงทั้งหมดที่ฝ่ามือหันหาผู้ดู ~40° (เห็นฝ่ามือชัด และเวกเตอร์จากฝ่ามือไม่พุ่งใส่จอตรงๆ)
-       thumb = หัวแม่มือเอียงมาทางผู้ดูแค่ไหน (ใช้เลือกมุมที่เวกเตอร์หัวแม่มือไม่ถูกบัง) */
-    function palmViews() {
-      var n = new THREE.Vector3(0, 0, 1).applyQuaternion(targetQuaternion);
-      var x = new THREE.Vector3(1, 0, 0).applyQuaternion(targetQuaternion);
-      var d = new THREE.Vector3(), out = [];
-      for (var t = 0; t < 360; t += 30) {
-        if (t % 90 === 0) continue;
-        PALM_TILT.forEach(function (phi) {
-          d.setFromSphericalCoords(1, phi * DEG, t * DEG);
-          if (Math.abs(d.dot(n) - 0.766) < 0.01) out.push({ theta: t * DEG, phi: phi * DEG, thumb: d.dot(x) });
-        });
-      }
-      return out;
-    }
     function setPreset(name) {
-      if (name === 'palm') {
-        var best = null, bestScore = -1e9, p3 = PRESETS['3d'];
-        var home = new THREE.Vector3().setFromSphericalCoords(1, p3.phi * DEG, p3.theta * DEG), d = new THREE.Vector3();
-        palmViews().filter(function (v) {
-          // ใกล้มุม "3 มิติ" เกินไป = กดแล้วเหมือนไม่เกิดอะไรขึ้น
-          return d.setFromSphericalCoords(1, v.phi, v.theta).dot(home) < Math.cos(20 * DEG);
-        }).forEach(function (v) {
-          var turn = Math.acos(Math.cos(v.theta - cur.theta)) + Math.abs(v.phi - cur.phi);
-          if (v.thumb * 2 - turn > bestScore) { bestScore = v.thumb * 2 - turn; best = v; }
-        });
-        goTo(best.theta, best.phi);
-      } else {
-        goTo(PRESETS[name].theta * DEG, PRESETS[name].phi * DEG);
-      }
+      goTo(PRESETS[name].theta * DEG, PRESETS[name].phi * DEG);
       goal.zoom = 1;
       viewChanged();
     }
@@ -519,11 +486,9 @@
     }
     // ชื่อ preset ที่ตรงกับมุมปัจจุบัน (null = มุมที่ผู้ใช้หมุนเอง)
     function getPreset() {
-      function at(v) { return Math.cos(goal.theta - v.theta) > 0.9998 && Math.abs(goal.phi - v.phi) < 0.02; }
-      var named = Object.keys(PRESETS).filter(function (k) {
-        return at({ theta: PRESETS[k].theta * DEG, phi: PRESETS[k].phi * DEG });
-      })[0];
-      return named || (palmViews().some(at) ? 'palm' : null);
+      return Object.keys(PRESETS).filter(function (k) {
+        return Math.abs(goal.theta - PRESETS[k].theta * DEG) < 0.02 && Math.abs(goal.phi - PRESETS[k].phi * DEG) < 0.02;
+      })[0] || null;
     }
 
     /* ---------- theme ---------- */
