@@ -12,7 +12,33 @@
 <style>
   /* ---- ส่วนขยายเฉพาะเรื่องนี้ — ใช้ design token เท่านั้น ห้ามฝัง hex/ฟอนต์ใหม่ ---- */
   .sim-col { display: flex; flex-direction: column; gap: var(--gap); }
-  .sim-col .sim-zone { flex: 1; }
+  .sim-col .sim-zone { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding-top: var(--pad); }
+  .sim-zone canvas { flex: 1 1 0; min-height: 0; border-radius: var(--radius); }
+  .sim-zone canvas:focus-visible { outline: var(--border-w) solid var(--accent-primary); outline-offset: calc(var(--border-w) * -1); }
+  .drag-hint { pointer-events: none; z-index: 1; }
+  .drag-hint[hidden] { display: none; }
+
+  /* ปุ่มมุมมอง: 3 ปุ่มติดกันเป็นแถบเดียว อยู่ใน sim-zone (ตอนนักเรียนตามครู sync.js จะล็อกไปพร้อมกัน) */
+  .view-bar {
+    display: flex; flex: none; max-width: 100%; position: relative; z-index: 1;
+    border: var(--border-w-sm) solid var(--ink); border-radius: var(--radius); background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+  .view-btn {
+    min-height: var(--space-6); padding: 0 var(--space-3); border: none; border-radius: calc(var(--radius) - var(--border-w-sm));
+    background: none; color: var(--ink); font: 800 var(--fs-desc) var(--font); white-space: nowrap; cursor: pointer;
+    transition: background var(--dur-fast), color var(--dur-fast);
+  }
+  .view-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+  @media (max-width: 899px) {
+    /* ให้ .sim-zone เป็นลูกของ .sim-row โดยตรงในเชิง layout จึงค้างจอ (sticky) ได้ตลอดแผงควบคุม */
+    .sim-col { display: contents; }
+    .sim-col .sim-zone { padding: var(--space-3) var(--space-3) var(--space-3); gap: var(--space-1); }
+    .recap-strip { margin-bottom: var(--gap); }
+    /* มีแถบปุ่มมุมมองอยู่ใน sim-zone จึงสูงกว่าเรื่องอื่นเล็กน้อย (tile-grid ที่ค้างจอต่อท้ายอ้าง token เดียวกัน) */
+    .sim-row { --sim-zone-h-mobile: clamp(calc(var(--space-7) * 4), 40vh, calc(var(--space-7) * 5.5)); }
+  }
 
   .recap-strip {
     border: 2px dashed var(--ink); border-radius: var(--radius); background: var(--surface);
@@ -20,40 +46,50 @@
   }
   .recap-strip b { color: var(--accent-secondary-fg); }
 
-  .mode-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
-  .mode-tabs .chip { border-width: var(--border-w-sm); padding: var(--space-2) var(--space-3); font: 800 13px var(--font); line-height: 1.25; }
+  .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+  .mode-tabs .chip { border-width: var(--border-w-sm); padding: var(--space-2) var(--space-3); font: 800 var(--fs-label) var(--font); line-height: 1.25; min-height: var(--space-6); }
+
+  @media (max-width: 899px) { .mode-tabs .chip { padding-inline: var(--space-2); } }
 
   .vec-group { border-left: var(--border-w-sm) solid var(--vc, var(--ink)); padding-left: var(--space-3); margin-bottom: var(--space-3); }
-  .vec-title { font: 800 var(--fs-label) var(--font); text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-bottom: var(--space-2); }
+  .vec-title { font: 800 var(--fs-label) var(--font); opacity: .7; margin-bottom: var(--space-2); }
+  /* ห้ามแปลงเป็นตัวพิมพ์ใหญ่: v ≠ V, θ ≠ Θ */
+  .tile__label, .equation-card__label { text-transform: none; letter-spacing: normal; }
 
-  .vec-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
+  .vec-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-7) * 2.6), 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
   .vec-row .vec-group { margin-bottom: 0; }
 
-  .dirgrid { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .dirgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
   .dirbtn {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
+    min-height: calc(var(--space-6) + var(--space-2)); padding: var(--space-1);
     border: var(--border-w-sm) solid var(--ink); border-radius: var(--radius); background: var(--surface);
-    color: var(--ink); padding: var(--space-2) var(--space-1); cursor: pointer; font-family: var(--font);
-    flex: 0 0 auto; min-width: 36px;
+    color: var(--ink); cursor: pointer; font-family: var(--font);
   }
-  .dirbtn .dicon { font-size: 18px; line-height: 1; font-family: var(--mono); }
-  .dirbtn .dlabel { font: 800 var(--fs-label) var(--font); line-height: 1; display: none; }
-  .dirbtn.is-active { background: var(--btn-color, var(--ink)); color: white; border-color: var(--btn-color, var(--ink)); }
-  .dirbtn.is-active .dlabel { display: block; }
+  .dirbtn .dicon { font: 900 var(--fs-eq)/1 var(--mono); }
+  .dirbtn .dlabel { font: 800 var(--fs-label)/1 var(--font); white-space: nowrap; }
+  .dirbtn.is-active { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-fg); box-shadow: inset 0 0 0 var(--border-w-sm) var(--btn-fg); }
+  .dir-note { font: 700 var(--fs-label) var(--font); color: var(--text-muted); margin: 0 0 var(--space-3); }
+
+  .eq-vec { display: block; margin-top: var(--space-2); white-space: nowrap; }
+  /* สัญลักษณ์เวกเตอร์: ลูกศรเหนือตัวอักษร */
+  .vec { position: relative; display: inline-block; line-height: 1; }
+  .vec::before { content: "→"; position: absolute; left: 50%; bottom: 72%; transform: translateX(-50%); font-size: 70%; line-height: 1; }
 
   .tile-grid--single .tile:first-child { grid-column: 1 / -1; }
   .tile--angle.is-hidden { display: none; }
 
   .segmented { display: flex; border: var(--border-w-sm) solid var(--ink); border-radius: var(--radius); overflow: hidden; }
-  .segbtn { flex: 1; background: var(--surface); color: var(--ink); border: none; padding: var(--space-2); font: 700 13px var(--font); cursor: pointer; }
+  .segbtn { flex: 1; background: var(--surface); color: var(--ink); border: none; padding: var(--space-2); font: 700 var(--fs-label) var(--font); cursor: pointer; min-height: var(--space-6); }
   .segbtn + .segbtn { border-left: var(--border-w-sm) solid var(--ink); }
   .segbtn.is-active { background: var(--ink); color: var(--paper); }
 
+  .field-row { margin-bottom: var(--space-3); }
   .numrow { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); }
-  .numfield { flex: 1; min-width: 82px; display: flex; flex-direction: column; gap: 4px; font: 700 11px var(--mono); color: var(--text-muted); }
+  .numfield { flex: 1; min-width: 82px; display: flex; flex-direction: column; gap: var(--space-1); font: 700 var(--fs-label) var(--font); color: var(--text-muted); }
   .numfield input {
     border: var(--border-w-sm) solid var(--ink); border-radius: var(--radius); background: var(--surface);
-    color: var(--ink); padding: var(--space-2); font: 700 13px var(--mono); width: 100%;
+    color: var(--ink); padding: var(--space-2); font: 700 var(--fs-desc) var(--mono); width: 100%; min-height: var(--space-6);
   }
 
   .result-line { font: 700 var(--fs-body) var(--font); margin-top: var(--space-3); line-height: 1.5; }
@@ -73,32 +109,32 @@
     </div>
     <span class="badge-level is-filled">ม.ปลาย</span>
   </div>
-  <p class="topic-desc">เลือกสถานการณ์ (แรง/สนาม/ทอร์ก) กำหนดทิศทางเวกเตอร์ แล้วดูมือขวาเสมือนจริง 3 มิติหมุนชี้คำตอบให้ แบบ realtime</p>
+  <p class="topic-desc">เลือกสถานการณ์ กำหนดทิศของเวกเตอร์ แล้วดูมือขวา 3 มิติ ชี้นิ้ว–วนนิ้ว–หัวแม่มือบอกคำตอบ แบบ realtime</p>
 
   <div class="sim-row">
     <!-- 2. โซน simulation -->
     <div class="sim-col">
       <div class="sim-zone sim-zone--3d" id="sim-zone"></div>
-      <div class="recap-strip"><b>สรุปสั้น:</b> <span id="recap"></span></div>
+      <div class="recap-strip"><b>วิธีวางมือ:</b> <span id="recap"></span></div>
     </div>
 
     <!-- 3+4. แผงควบคุม + ค่าที่แสดง realtime -->
     <div class="controls">
       <div class="tile-grid" id="tileGrid">
-        <div class="tile tile--yellow">
-          <div class="tile__label" id="tile-label">|F| · FORCE</div>
-          <div class="tile__value" id="tile-value">0.00<span class="tile__unit" id="tile-unit">N</span></div>
+        <div class="tile tile--yellow" id="tileMain">
+          <div class="tile__label" id="tile-label"></div>
+          <div class="tile__value"><span id="tile-value">0.00</span><span class="tile__unit" id="tile-unit">N</span></div>
         </div>
         <div class="tile tile--cyan tile--angle" id="tileAngleWrap">
-          <div class="tile__label">มุม θ ระหว่างเวกเตอร์ · ANGLE</div>
+          <div class="tile__label" id="tile-angle-label"></div>
           <div class="tile__value" id="tile-angle">0<span class="tile__unit">°</span></div>
         </div>
       </div>
 
       <div class="sliders">
         <div class="mode-tabs" id="modeTabs">
-          <button type="button" class="chip is-active" data-mode="force">แรงบนกระแส/ประจุ</button>
-          <button type="button" class="chip" data-mode="field">สนามรอบเส้นลวด</button>
+          <button type="button" class="chip is-active" data-mode="force">แรงแม่เหล็ก</button>
+          <button type="button" class="chip" data-mode="field">สนามแม่เหล็กรอบลวด</button>
           <button type="button" class="chip" data-mode="torque">ทอร์ก/โมเมนตัมเชิงมุม</button>
         </div>
 
@@ -111,42 +147,56 @@
 
   <!-- 5. คำอธิบายแนวคิด / สมการ -->
   <div class="equations">
-    <div class="equation-card" data-eq="force-I">
-      <span class="equation-card__label">แรงบนลวดตัวนำ · FORCE ON WIRE</span>
-      <span class="equation-card__formula">F = BIL sinθ &nbsp;|&nbsp; F<sup>→</sup> = IL<sup>→</sup> × B<sup>→</sup></span>
-    </div>
     <div class="equation-card" data-eq="force-v">
-      <span class="equation-card__label">แรงบนประจุเคลื่อนที่ · FORCE ON CHARGE</span>
-      <span class="equation-card__formula">F = qvB sinθ &nbsp;|&nbsp; F<sup>→</sup> = qv<sup>→</sup> × B<sup>→</sup></span>
+      <span class="equation-card__label">แรงแม่เหล็กต่อประจุที่เคลื่อนที่</span>
+      <span class="equation-card__formula">F = qvB sin θ<span class="eq-vec"><span class="vec">F</span> = q<span class="vec">v</span> × <span class="vec">B</span></span></span>
+    </div>
+    <div class="equation-card" data-eq="force-I">
+      <span class="equation-card__label">แรงแม่เหล็กต่อลวดตัวนำ</span>
+      <span class="equation-card__formula">F = ILB sin θ<span class="eq-vec"><span class="vec">F</span> = I<span class="vec">L</span> × <span class="vec">B</span></span></span>
     </div>
     <div class="equation-card" data-eq="field">
-      <span class="equation-card__label">สนามรอบเส้นลวด · FIELD AROUND WIRE</span>
+      <span class="equation-card__label">สนามแม่เหล็กรอบลวดตัวนำตรง</span>
       <span class="equation-card__formula">B = μ<sub>0</sub>I / (2πr)</span>
     </div>
     <div class="equation-card" data-eq="torque">
-      <span class="equation-card__label">ทอร์ก · TORQUE</span>
-      <span class="equation-card__formula">τ<sup>→</sup> = r<sup>→</sup> × F<sup>→</sup> &nbsp;|&nbsp; |τ| = rF sinθ</span>
+      <span class="equation-card__label">ทอร์ก</span>
+      <span class="equation-card__formula">τ = rF sin θ<span class="eq-vec"><span class="vec">τ</span> = <span class="vec">r</span> × <span class="vec">F</span></span></span>
     </div>
     <div class="equation-card" data-eq="angular">
-      <span class="equation-card__label">โมเมนตัมเชิงมุม · ANGULAR MOMENTUM</span>
-      <span class="equation-card__formula">L<sup>→</sup> = r<sup>→</sup> × p<sup>→</sup> &nbsp;|&nbsp; |L| = rp sinθ</span>
+      <span class="equation-card__label">โมเมนตัมเชิงมุม</span>
+      <span class="equation-card__formula">L = Iω<span class="eq-vec"><span class="vec">L</span> = I<span class="vec">ω</span></span></span>
     </div>
   </div>
 
   <div class="concept">
     <h2>คำอธิบายแนวคิด</h2>
     <p>
-      กฎมือขวาใช้หามุมและทิศทางของผลคูณไขว้ (cross product) ระหว่างเวกเตอร์สองตัว โดยไม่ต้องคำนวณเชิงพีชคณิต
-      มี 3 สถานการณ์หลักในแม่เหล็กไฟฟ้าที่ใช้หลักการเดียวกันนี้ แต่ตีความมือต่างกัน: (1) แรงบนกระแส/ประจุเคลื่อนที่ (F = IL×B หรือ F = qv×B)
-      นิ้วทั้งสี่ชี้ไปทาง B หัวแม่มือชี้ไปทาง I หรือ v ฝ่ามือจะดันไปในทิศทางของ F — ถ้าประจุเป็นลบ แรงจะกลับทิศ (สวนทางฝ่ามือ)
-      (2) สนามแม่เหล็กรอบเส้นลวด (B = μ₀I/2πr) กำมือขวาโดยให้หัวแม่มือชี้ทิศกระแส I ทิศที่นิ้วกำวนรอบคือทิศของสนาม B
-      สนามจะอ่อนลงเมื่อระยะ r จากลวดเพิ่มขึ้น (3) ทอร์กและโมเมนตัมเชิงมุม (τ = r×F, L = r×p) นิ้วชี้จากเวกเตอร์แรก (r) ไปทางเวกเตอร์ที่สอง (F หรือ p)
-      หัวแม่มือจะชี้ทิศผลลัพธ์ (τ หรือ L) ทุกกรณีมีขนาดเป็น (ขนาดเวกเตอร์ 1) × (ขนาดเวกเตอร์ 2) × sin θ — ถ้าเวกเตอร์ขนานกัน (θ = 0°) ผลคูณไขว้จะเป็นศูนย์
+      กฎมือขวาใช้หาทิศของเวกเตอร์ที่ตั้งฉากกับระนาบของเวกเตอร์อีกสองตัว ใช้ท่าเดียวกันทุกครั้ง คือ
+      <b>ชี้นิ้วทั้งสี่ไปตามเวกเตอร์ตัวแรก → วนนิ้วไปหาเวกเตอร์ตัวที่สอง → นิ้วหัวแม่มือที่กางตั้งฉากชี้ทิศของผลลัพธ์</b>
+    </p>
+    <p>
+      <b>(1) แรงแม่เหล็ก</b> — นิ้วทั้งสี่ชี้ทิศความเร็ว v ของประจุ (หรือทิศกระแสไฟฟ้า I ในลวดตัวนำ) วนไปหาสนามแม่เหล็ก B
+      หัวแม่มือชี้ทิศแรง F ถ้าเป็นประจุลบ แรงจะมีทิศ<b>ตรงข้าม</b>กับหัวแม่มือ
+    </p>
+    <p>
+      <b>(2) สนามแม่เหล็กรอบลวดตัวนำตรง</b> — กำมือขวารอบลวดให้หัวแม่มือชี้ทิศกระแสไฟฟ้า I ทิศที่นิ้วทั้งสี่วนคือทิศของสนามแม่เหล็ก B
+      ขนาดของสนามลดลงเมื่อระยะ r จากลวดเพิ่มขึ้น
+    </p>
+    <p>
+      <b>(3) ทอร์กและโมเมนตัมเชิงมุม</b> — ทอร์ก τ: นิ้วทั้งสี่ชี้ตามเวกเตอร์ตำแหน่ง r วนไปหาแรง F หัวแม่มือชี้ทิศทอร์ก
+      ส่วนโมเมนตัมเชิงมุม L = Iω: วนนิ้วทั้งสี่ตามทิศการหมุน หัวแม่มือชี้ทิศของ ω และ L ซึ่งมีทิศเดียวกัน
+      (I ในสมการนี้คือโมเมนต์ความเฉื่อย ไม่ใช่กระแสไฟฟ้า)
+    </p>
+    <p>
+      ขนาดของแรงแม่เหล็กและทอร์กขึ้นกับ sin θ โดย θ คือมุมระหว่างเวกเตอร์ทั้งสอง มากที่สุดเมื่อตั้งฉากกัน (θ = 90°)
+      และเป็นศูนย์เมื่อขนานกันหรือสวนทางกัน (θ = 0° หรือ 180°)
     </p>
   </div>
 </main>
 
 <script src="../../shared/vendor/three.min.js"></script>
+<script src="../../shared/sim/hand3d.js"></script>
 <script src="../../shared/sim/vector3d.js"></script>
 <script>
   PhysicsSimLayout.mountTopbar(document.getElementById('topbar'), '../../');
@@ -156,8 +206,8 @@
     { key: '-x', vec: new THREE.Vector3(-1, 0, 0), label: 'ซ้าย', icon: '←' },
     { key: '+y', vec: new THREE.Vector3(0, 1, 0), label: 'บน', icon: '↑' },
     { key: '-y', vec: new THREE.Vector3(0, -1, 0), label: 'ล่าง', icon: '↓' },
-    { key: '+z', vec: new THREE.Vector3(0, 0, 1), label: 'ออกจากจอ', icon: '⊙' },
-    { key: '-z', vec: new THREE.Vector3(0, 0, -1), label: 'เข้าหน้าจอ', icon: '⊗' }
+    { key: '+z', vec: new THREE.Vector3(0, 0, 1), label: 'พุ่งออก', icon: '⊙' },
+    { key: '-z', vec: new THREE.Vector3(0, 0, -1), label: 'พุ่งเข้า', icon: '⊗' }
   ];
   var DIRMAP = {};
   DIRS.forEach(function (d) { DIRMAP[d.key] = d; });
@@ -172,15 +222,9 @@
 
   var state = {
     mode: 'force',
-    force: { sourceType: 'I', dirI: '+x', dirB: '+y', charge: '+', I: 3, L: 0.4, B: 0.6, q: 2, v: 4 },
-    field: { dirI: '+x', I: 5, r: 0.1 },
-    torque: { kind: 'torque', dirR: '+y', dirF: '+z', r: 0.3, mag: 6 }
-  };
-
-  var RECAP = {
-    force: 'นิ้วชี้ทิศ B · หัวแม่มือชี้ทิศ I หรือ v · ฝ่ามือดันไปทาง F',
-    field: 'หัวแม่มือชี้ทิศ I · นิ้วกำรอบลวด คือทิศวนของ B',
-    torque: 'หัวแม่มือชี้ผลลัพธ์ (τ หรือ L) · นิ้วกำจากเวกเตอร์แรกไปเวกเตอร์ที่สอง'
+    force: { sourceType: 'v', dirI: '+x', dirB: '+y', charge: '+', I: 3, L: 0.4, B: 0.6, q: 2, v: 4 },
+    field: { dirI: '+y', I: 5, r: 0.1 },
+    torque: { kind: 'torque', dirR: '+x', dirF: '+y', r: 0.3, mag: 6, dirW: '+y', inertia: 0.5, omega: 4 }
   };
 
   var panelBody = document.getElementById('panelBody');
@@ -193,7 +237,8 @@
   var tileAngleWrapEl = document.getElementById('tileAngleWrap');
   var tileAngleEl = document.getElementById('tile-angle');
 
-  function showAngle(a, b) {
+  function showAngle(a, b, names) {
+    document.getElementById('tile-angle-label').textContent = 'มุม θ ระหว่าง ' + names;
     var dot = Math.max(-1, Math.min(1, a.dot(b)));
     var deg = Math.acos(dot) * 180 / Math.PI;
     tileAngleEl.innerHTML = Math.round(deg) + '<span class="tile__unit">°</span>';
@@ -205,12 +250,18 @@
     tileGridEl.classList.add('tile-grid--single');
   }
 
-  function dirPickerHTML(role, selected, colorVar) {
-    return '<div class="dirgrid" style="--btn-color:' + (colorVar || 'var(--ink)') + '">' + DIRS.map(function (d) {
-      return '<button type="button" class="dirbtn' + (d.key === selected ? ' is-active' : '') + '" data-role="' + role + '" data-key="' + d.key + '" title="' + d.label + '">' +
-             '<span class="dicon">' + d.icon + '</span><span class="dlabel">' + d.label + '</span></button>';
-    }).join('') + '</div>';
+  /* สีตามบทบาทบนมือ: first = เวกเตอร์ตัวแรก (นิ้วทั้งสี่), second = ตัวที่สอง (ปลายนิ้ววนไปหา) — ผลลัพธ์ใช้สีเดียวกับ tile คำตอบ */
+  var ROLE_TOKEN = { first: 'secondary', second: 'primary' };
+  function vecGroup(title, role, selected, colorRole) {
+    var t = ROLE_TOKEN[colorRole];
+    return '<div class="vec-group" role="group" aria-label="' + title + '" style="--vc:var(--accent-' + t + ');--btn-bg:var(--tile-accent-' + t + '-bg);--btn-fg:var(--accent-' + t + '-fg)">' +
+      '<div class="vec-title">' + title + '</div><div class="dirgrid">' + DIRS.map(function (d) {
+        var on = d.key === selected;
+        return '<button type="button" class="dirbtn' + (on ? ' is-active' : '') + '" aria-pressed="' + on + '" data-role="' + role + '" data-key="' + d.key + '">' +
+               '<span class="dicon" aria-hidden="true">' + d.icon + '</span><span class="dlabel">' + d.label + '</span></button>';
+      }).join('') + '</div></div>';
   }
+  var DIR_NOTE = '<p class="dir-note">ทิศทางเรียกตามมุมมองด้านหน้า</p>';
   function seg(role, options, selected) {
     return '<div class="segmented" data-role="' + role + '">' + options.map(function (o) {
       return '<button type="button" class="segbtn' + (o[0] === selected ? ' is-active' : '') + '" data-role="' + role + '" data-key="' + o[0] + '">' + o[1] + '</button>';
@@ -223,37 +274,57 @@
   function renderPanel() {
     var html = '';
     if (state.mode === 'force') {
-      var f = state.force;
-      html += '<div class="field-row" style="margin-bottom:var(--space-3)">' + seg('sourceType', [['I', 'ลวดตัวนำ (I)'], ['v', 'ประจุเคลื่อนที่ (v)']], f.sourceType) + '</div>';
-      if (f.sourceType === 'v') {
-        html += '<div class="field-row" style="margin-bottom:var(--space-3)">' + seg('charge', [['+', 'ประจุบวก (+)'], ['-', 'ประจุลบ (−)']], f.charge) + '</div>';
-      }
-      html += '<div class="vec-row">';
-      html += '<div class="vec-group" style="--vc:var(--accent-secondary)"><div class="vec-title">ทิศทาง ' + (f.sourceType === 'I' ? 'I (กระแสไฟฟ้า)' : 'v (ความเร็วประจุ)') + '</div>' + dirPickerHTML('dirI', f.dirI, 'var(--accent-secondary)') + '</div>';
-      html += '<div class="vec-group" style="--vc:var(--accent-primary)"><div class="vec-title">ทิศทาง B (สนามแม่เหล็ก)</div>' + dirPickerHTML('dirB', f.dirB, 'var(--accent-primary)') + '</div>';
-      html += '</div>';
-      if (f.sourceType === 'I') {
-        html += '<div class="numrow">' + numField('numI', 'I (A)', f.I, 0.1) + numField('numL', 'L (m)', f.L, 0.05) + numField('numB', 'B (T)', f.B, 0.1) + '</div>';
-      } else {
-        html += '<div class="numrow">' + numField('numQ', 'q (C)', f.q, 0.1) + numField('numV', 'v (m/s)', f.v, 0.5) + numField('numB', 'B (T)', f.B, 0.1) + '</div>';
-      }
+      var f = state.force, isV = f.sourceType === 'v';
+      html += '<div class="field-row">' + seg('sourceType', [['v', 'ประจุเคลื่อนที่ (v)'], ['I', 'ลวดตัวนำ (I)']], f.sourceType) + '</div>';
+      if (isV) html += '<div class="field-row">' + seg('charge', [['+', 'ประจุบวก (+q)'], ['-', 'ประจุลบ (−q)']], f.charge) + '</div>';
+      html += '<div class="vec-row">' +
+        vecGroup(isV ? 'ทิศของความเร็ว v' : 'ทิศของกระแสไฟฟ้า I', 'dirI', f.dirI, 'first') +
+        vecGroup('ทิศของสนามแม่เหล็ก B', 'dirB', f.dirB, 'second') + '</div>' + DIR_NOTE;
+      html += '<div class="numrow">' + (isV
+        ? numField('numQ', 'ประจุ q (C)', f.q, 0.1) + numField('numV', 'ความเร็ว v (m/s)', f.v, 0.5)
+        : numField('numI', 'กระแส I (A)', f.I, 0.1) + numField('numL', 'ความยาว L (m)', f.L, 0.05)) +
+        numField('numB', 'สนาม B (T)', f.B, 0.1) + '</div>';
     } else if (state.mode === 'field') {
       var fl = state.field;
-      html += '<div class="vec-group" style="--vc:var(--accent-secondary)"><div class="vec-title">ทิศทาง I (กระแสไฟฟ้า)</div>' + dirPickerHTML('dirI', fl.dirI, 'var(--accent-secondary)') + '</div>';
-      html += '<div class="numrow">' + numField('numI2', 'I (A)', fl.I, 0.5) + numField('numR', 'r (m)', fl.r, 0.01) + '</div>';
+      html += vecGroup('ทิศของกระแสไฟฟ้า I', 'dirI', fl.dirI, 'first') + DIR_NOTE;
+      html += '<div class="numrow">' + numField('numI2', 'กระแส I (A)', fl.I, 0.5) + numField('numR', 'ระยะจากลวด r (m)', fl.r, 0.01) + '</div>';
     } else {
       var t = state.torque;
-      html += '<div class="field-row" style="margin-bottom:var(--space-3)">' + seg('kind', [['torque', 'ทอร์ก (τ = r×F)'], ['angular', 'โมเมนตัมเชิงมุม (L = r×p)']], t.kind) + '</div>';
-      html += '<div class="vec-row">';
-      html += '<div class="vec-group" style="--vc:var(--accent-primary)"><div class="vec-title">ทิศทาง r (ตำแหน่ง)</div>' + dirPickerHTML('dirR', t.dirR, 'var(--accent-primary)') + '</div>';
-      html += '<div class="vec-group" style="--vc:var(--accent-tertiary)"><div class="vec-title">ทิศทาง ' + (t.kind === 'torque' ? 'F (แรง)' : 'p (โมเมนตัม)') + '</div>' + dirPickerHTML('dirF', t.dirF, 'var(--accent-tertiary)') + '</div>';
-      html += '</div>';
-      html += '<div class="numrow">' + numField('numR3', 'r (m)', t.r, 0.05) + numField('numF3', t.kind === 'torque' ? 'F (N)' : 'p (kg·m/s)', t.mag, 0.5) + '</div>';
+      html += '<div class="field-row">' + seg('kind', [['torque', 'ทอร์ก (τ)'], ['angular', 'โมเมนตัมเชิงมุม (L)']], t.kind) + '</div>';
+      if (t.kind === 'torque') {
+        html += '<div class="vec-row">' + vecGroup('ทิศของตำแหน่ง r', 'dirR', t.dirR, 'first') + vecGroup('ทิศของแรง F', 'dirF', t.dirF, 'second') + '</div>' + DIR_NOTE;
+        html += '<div class="numrow">' + numField('numR3', 'ระยะ r (m)', t.r, 0.05) + numField('numF3', 'แรง F (N)', t.mag, 0.5) + '</div>';
+      } else {
+        html += vecGroup('ทิศของความเร็วเชิงมุม ω', 'dirW', t.dirW, 'first') + DIR_NOTE;
+        html += '<div class="numrow">' + numField('numInertia', 'โมเมนต์ความเฉื่อย I (kg m²)', t.inertia, 0.1) + numField('numOmega', 'ความเร็วเชิงมุม ω (rad/s)', t.omega, 0.5) + '</div>';
+      }
     }
     panelBody.innerHTML = html;
   }
 
-  var sim = SimPatterns.vector3d.create(document.getElementById('sim-zone'), { initialZoom: 1.3, onViewChange: function () { Sync.changed('camera'); } });
+  var simZone = document.getElementById('sim-zone');
+  var sim = SimPatterns.vector3d.create(simZone, { onViewChange: function () { onViewTouched(); Sync.changed('camera'); } });
+
+  /* ---------- ปุ่มมุมมอง ---------- */
+  simZone.insertAdjacentHTML('beforeend',
+    '<div class="sim-legend sim-legend--primary drag-hint" id="dragHint">ลากเพื่อหมุน</div>' +
+    '<div class="view-bar" id="viewBar" role="group" aria-label="มุมมอง">' +
+    [['3d', '3 มิติ'], ['front', 'ด้านหน้า'], ['palm', 'เห็นฝ่ามือ']].map(function (p) {
+      return '<button type="button" class="view-btn" data-view="' + p[0] + '">' + p[1] + '</button>';
+    }).join('') + '</div>');
+  var viewBar = document.getElementById('viewBar');
+  function refreshViewBar() {
+    var active = sim.getPreset();
+    Array.prototype.forEach.call(viewBar.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === active)); });
+  }
+  function onViewTouched() {
+    document.getElementById('dragHint').hidden = true;
+    refreshViewBar();
+  }
+  viewBar.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-view]');
+    if (btn) sim.setPreset(btn.dataset.view);
+  });
 
   function highlightEquation(key) {
     Array.prototype.forEach.call(document.querySelectorAll('.equation-card'), function (card) {
@@ -261,135 +332,106 @@
     });
   }
 
+  /* เมื่อมีทิศให้ยึดแค่ทิศเดียว (v): หันฝ่ามือออกหาผู้ดู ถ้า v อยู่ในแนวนั้นอยู่แล้วให้หงายขึ้น */
+  function palmFor(v) {
+    return Math.abs(v.z) > 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+  }
+
+  /* ท่า "ชี้–วน–หัวแม่มือ" : result = first × second (นิ้วทั้งสี่ = first, วนไปหา second, หัวแม่มือ = result)
+     คืนค่าทิศของผลลัพธ์ หรือ null ถ้าเวกเตอร์ทั้งสองขนานกัน */
+  function applyCross(first, second, names, reversed) {
+    var X = new THREE.Vector3().crossVectors(first, second), parallel = X.lengthSq() < 1e-6;
+    if (parallel) X.crossVectors(first, palmFor(first));
+    sim.setBasis(X, first, new THREE.Vector3().crossVectors(X, first));
+    sim.setPose(parallel ? 'point' : 'sweep');
+    sim.setGrip(null);
+    sim.setVector('fingers', { text: names[0], role: 'first' });
+    sim.setVector('palm', { text: names[1], role: 'second', place: !parallel ? 'normal' : first.dot(second) > 0 ? 'along' : 'against' });
+    sim.setVector('thumb', parallel ? null : { text: names[2], role: 'result', place: reversed ? 'opposite' : 'tip' });
+    return parallel ? null : reversed ? X.negate() : X;
+  }
+
+  /* ท่า "กำมือ" รอบแกน axis (หัวแม่มือ = axis) */
+  function applyGrip(axis, thumb, loop) {
+    var Z = palmFor(axis);
+    sim.setBasis(axis, new THREE.Vector3().crossVectors(Z, axis), Z);
+    sim.setPose('grip');
+    sim.setVector('fingers', null);
+    sim.setVector('palm', null);
+    sim.setVector('thumb', { text: thumb.text, role: thumb.role, place: 'wire' });
+    sim.setGrip(loop);
+  }
+
   function computeAndApply() {
-    var X, Y, Z;
-    var curlTarget = 0;
-    var resultText = '';
+    var label, value, unit, eq, resultText, recap, dir;
 
     if (state.mode === 'force') {
-      var f = state.force;
-      X = dirVec(f.dirI);
-      Y = dirVec(f.dirB);
-      var cross = new THREE.Vector3().crossVectors(X, Y);
-      var degenerate = cross.lengthSq() < 1e-6;
-      var sign = (f.sourceType === 'v' && f.charge === '-') ? -1 : 1;
-
-      sim.setLabel('thumb', f.sourceType === 'I' ? 'I' : 'v');
-      sim.setLabel('fingers', 'B');
-      sim.setLabel('palm', 'F');
-      sim.setVisible('thumb', true);
-      sim.setVisible('fingers', !degenerate);
-      sim.setVisible('circle', false);
-      sim.setVisible('arc', false);
-
-      var mag;
-      if (f.sourceType === 'I') {
-        mag = degenerate ? 0 : f.B * f.I * f.L;
-        tileLabelEl.textContent = '|F| · FORCE';
-      } else {
-        mag = degenerate ? 0 : Math.abs(f.q) * f.v * f.B;
-        tileLabelEl.textContent = '|F| · FORCE';
-      }
-      tileUnitEl.textContent = 'N';
-
-      if (!degenerate) {
-        Z = cross.clone().normalize();
-        var Fdir = Z.clone().multiplyScalar(sign);
-        sim.setVisible('palm', true);
-        sim.setPalmFlip(sign < 0);
-        resultText = '|F| ≈ ' + mag.toFixed(2) + ' N · ทิศ: ' + dirLabelFromVector(Fdir) + (sign < 0 ? ' (สวนทางฝ่ามือ เพราะประจุลบ)' : ' (ทิศเดียวกับที่ฝ่ามือดัน)');
-      } else {
-        // v ∥ B — makeBasis ต้องการแกนตั้งฉากกันจริง จึงสังเคราะห์ Y,Z ให้ตั้งฉากกับ X
-        // (นิ้วถูกซ่อนไปแล้ว เพราะมือ 3D บังคับให้นิ้วตั้งฉากกับหัวแม่มือเสมอ แสดง B ขนาน v ไม่ได้)
-        var helperF = Math.abs(X.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
-        Y = new THREE.Vector3().crossVectors(helperF, X).normalize();
-        Z = new THREE.Vector3().crossVectors(X, Y).normalize();
-        sim.setVisible('palm', false);
-        sim.setPalmFlip(false);
-        resultText = 'ไม่มีแรงกระทำ — ทิศ ' + (f.sourceType === 'I' ? 'I' : 'v') + ' ขนานกับ B (sin θ = 0)';
-      }
-      tileValueEl.textContent = mag.toFixed(2);
-      showAngle(dirVec(f.dirI), dirVec(f.dirB));
-      highlightEquation(f.sourceType === 'I' ? 'force-I' : 'force-v');
+      var f = state.force, isV = f.sourceType === 'v', neg = isV && f.charge === '-';
+      var first = isV ? 'v' : 'I', a = dirVec(f.dirI), b = dirVec(f.dirB);
+      dir = applyCross(a, b, [first, 'B', 'F'], neg);
+      label = 'ขนาดแรงแม่เหล็ก F';
+      unit = 'N';
+      value = !dir ? 0 : isV ? Math.abs(f.q) * f.v * f.B : f.I * f.L * f.B;
+      resultText = dir
+        ? 'F = ' + value.toFixed(2) + ' N ทิศ' + dirLabelFromVector(dir) + (neg ? ' (ตรงข้ามหัวแม่มือ เพราะเป็นประจุลบ)' : ' (ตามหัวแม่มือ)')
+        : 'F = 0 — ' + first + ' ขนานกับ B (sin θ = 0) จึงไม่มีแรงแม่เหล็ก';
+      recap = 'นิ้วทั้งสี่ชี้ทิศ ' + first + ' → วนไปหา B → หัวแม่มือชี้ทิศ F' + (neg ? ' แล้วกลับทิศ เพราะเป็นประจุลบ' : '');
+      showAngle(a, b, first + ' กับ B');
+      eq = isV ? 'force-v' : 'force-I';
     }
 
     else if (state.mode === 'field') {
       var fl = state.field;
-      X = dirVec(fl.dirI);
-      var helper = Math.abs(X.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
-      Y = new THREE.Vector3().crossVectors(helper, X).normalize();
-      Z = new THREE.Vector3().crossVectors(X, Y).normalize();
-      curlTarget = 1;
-
-      sim.setLabel('thumb', 'I');
-      sim.setLabel('circle', 'B');
-      sim.setVisible('thumb', true);
-      sim.setVisible('fingers', false);
-      sim.setVisible('circle', true);
-      sim.setVisible('palm', false);
-      sim.setVisible('arc', false);
-      sim.setPalmFlip(false);
-
-      var mu0 = 1.25663706e-6;
-      var Bmag = mu0 * fl.I / (2 * Math.PI * Math.max(fl.r, 0.001));
-      var BmicroT = Bmag * 1e6;
-      tileLabelEl.textContent = '|B| · FIELD';
-      tileUnitEl.textContent = 'µT';
-      tileValueEl.textContent = BmicroT.toFixed(2);
-      resultText = '|B| ≈ ' + BmicroT.toFixed(2) + ' µT · ทิศวนตามนิ้วที่กำรอบลวด (ทิศ I: ' + dirLabelFromVector(X) + ')';
+      dir = dirVec(fl.dirI);
+      applyGrip(dir, { text: 'I', role: 'first' }, { text: 'B', role: 'second' });
+      label = 'ขนาดสนามแม่เหล็ก B';
+      unit = 'µT';
+      value = 0.2 * fl.I / Math.max(fl.r, 0.001); // μ₀/2π = 2×10⁻⁷ T·m/A → 0.2 µT·m/A
+      resultText = 'B = ' + value.toFixed(2) + ' µT ที่ระยะ r = ' + fl.r + ' m ทิศวนรอบลวดตามนิ้วทั้งสี่';
+      recap = 'กำมือรอบลวด หัวแม่มือชี้ทิศ I → นิ้วทั้งสี่วนตามทิศ B';
       hideAngle();
-      highlightEquation('field');
+      eq = 'field';
+    }
+
+    else if (state.torque.kind === 'torque') {
+      var t = state.torque, r = dirVec(t.dirR), F = dirVec(t.dirF);
+      dir = applyCross(r, F, ['r', 'F', 'τ'], false);
+      label = 'ขนาดทอร์ก τ';
+      unit = 'N m';
+      value = dir ? t.r * t.mag : 0;
+      resultText = dir
+        ? 'τ = ' + value.toFixed(2) + ' N m ทิศ' + dirLabelFromVector(dir) + ' (ตามหัวแม่มือ)'
+        : 'τ = 0 — r ขนานกับ F (sin θ = 0) จึงไม่เกิดทอร์ก';
+      recap = 'นิ้วทั้งสี่ชี้ทิศ r → วนไปหา F → หัวแม่มือชี้ทิศ τ';
+      showAngle(r, F, 'r กับ F');
+      eq = 'torque';
     }
 
     else {
-      var t = state.torque;
-      Y = dirVec(t.dirR);
-      Z = dirVec(t.dirF);
-      curlTarget = 1;
-      var crossT = new THREE.Vector3().crossVectors(Y, Z);
-      var degenerateT = crossT.lengthSq() < 1e-6;
-      var secondLabel = t.kind === 'torque' ? 'F' : 'p';
-      var resultLabel = t.kind === 'torque' ? 'τ' : 'L';
-
-      sim.setLabel('fingers', 'r');
-      sim.setLabel('palm', secondLabel);
-      sim.setVisible('fingers', true);
-      sim.setVisible('circle', false);
-      sim.setPalmFlip(false);
-
-      var unitT = t.kind === 'torque' ? 'N·m' : 'kg·m²/s';
-      tileLabelEl.textContent = '|' + resultLabel + '| · ' + (t.kind === 'torque' ? 'TORQUE' : 'ANGULAR MOMENTUM');
-      tileUnitEl.textContent = unitT;
-
-      if (!degenerateT) {
-        X = crossT.clone().normalize();
-        sim.setLabel('thumb', resultLabel);
-        sim.setVisible('thumb', true);
-        sim.setVisible('palm', true);
-        sim.setVisible('arc', true);
-        var magT = t.r * t.mag;
-        tileValueEl.textContent = magT.toFixed(2);
-        resultText = '|' + resultLabel + '| ≈ ' + magT.toFixed(2) + ' ' + unitT + ' · ทิศ: ' + dirLabelFromVector(X);
-      } else {
-        // r ∥ F/p — สังเคราะห์ X,Z ให้ตั้งฉากกับ r (นิ้ว) และซ่อนหัวแม่มือ เพราะผลลัพธ์เป็นศูนย์ ไม่มีทิศให้ชี้
-        var helperT = Math.abs(Y.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
-        X = new THREE.Vector3().crossVectors(helperT, Y).normalize();
-        Z = new THREE.Vector3().crossVectors(X, Y).normalize();
-        sim.setLabel('thumb', resultLabel);
-        sim.setVisible('thumb', false);
-        sim.setVisible('palm', false);
-        sim.setVisible('arc', false);
-        tileValueEl.textContent = '0.00';
-        resultText = resultLabel + ' = 0 — r ขนานกับ ' + secondLabel + ' (sin θ = 0)';
-      }
-      showAngle(dirVec(t.dirR), dirVec(t.dirF));
-      highlightEquation(t.kind === 'torque' ? 'torque' : 'angular');
+      var w = state.torque;
+      dir = dirVec(w.dirW);
+      applyGrip(dir, { text: 'L', role: 'result' }, { text: 'ω', role: 'first' });
+      label = 'ขนาดโมเมนตัมเชิงมุม L';
+      unit = 'kg m²/s';
+      value = w.inertia * w.omega;
+      resultText = 'L = ' + value.toFixed(2) + ' kg m²/s ทิศ' + dirLabelFromVector(dir) + ' (ทิศเดียวกับ ω)';
+      recap = 'นิ้วทั้งสี่วนตามทิศการหมุน → หัวแม่มือชี้ทิศ ω และ L';
+      hideAngle();
+      eq = 'angular';
     }
 
-    sim.setBasis(X, Y, Z);
-    sim.setCurl(curlTarget);
+    tileLabelEl.textContent = label;
+    tileValueEl.textContent = value.toFixed(2);
+    tileUnitEl.textContent = unit;
+    // สี tile คำตอบตรงกับสีเวกเตอร์คำตอบบนมือ
+    var isField = state.mode === 'field', tileMain = document.getElementById('tileMain');
+    tileMain.classList.toggle('tile--cyan', isField);
+    tileMain.classList.toggle('tile--yellow', !isField);
+    highlightEquation(eq);
     resultLineEl.textContent = resultText;
-    recapEl.textContent = RECAP[state.mode];
+    recapEl.textContent = recap;
+    sim.setDescription('มือขวา 3 มิติ: ' + recap + ' — ' + resultText);
+    refreshViewBar();
   }
 
   panelBody.addEventListener('click', function (e) {
@@ -406,6 +448,7 @@
     } else {
       if (role === 'dirR') state.torque.dirR = key;
       else if (role === 'dirF') state.torque.dirF = key;
+      else if (role === 'dirW') state.torque.dirW = key;
       else if (role === 'kind') state.torque.kind = key;
     }
     renderPanel();
@@ -427,6 +470,8 @@
     else if (role === 'numR') state.field.r = val;
     else if (role === 'numR3') state.torque.r = val;
     else if (role === 'numF3') state.torque.mag = val;
+    else if (role === 'numInertia') state.torque.inertia = val;
+    else if (role === 'numOmega') state.torque.omega = val;
     computeAndApply();
     Sync.changed('state');
   });
@@ -453,7 +498,7 @@
     get: function () { return JSON.parse(JSON.stringify(state)); },
     set: function (v) { state = JSON.parse(JSON.stringify(v)); applyState(); }
   });
-  Sync.camera({ get: sim.getView, set: sim.setView });
+  Sync.camera({ get: sim.getView, set: function (v) { sim.setView(v); refreshViewBar(); } });
 
   applyState();
 </script>
