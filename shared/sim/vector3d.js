@@ -655,6 +655,7 @@
       setPose: setPose,
       setVector: setVector,
       setGrip: setGrip,
+      setHandVisible: function (on) { hand.group.visible = on; dirty = true; },
       setHome: setHome,
       goHome: goHome,
       isHome: isHome,

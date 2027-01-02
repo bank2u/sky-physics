@@ -22,7 +22,8 @@
   }
   .drag-hint { pointer-events: none; padding: 0 var(--space-2); font: 700 var(--fs-label) var(--font); color: var(--text-muted); }
   .home-btn { cursor: pointer; }
-  .drag-hint[hidden], .home-btn[hidden] { display: none; }
+  .drag-hint[hidden], .home-btn[hidden], .motion-stage[hidden], .sim-zone canvas[hidden] { display: none !important; }
+  .motion-stage { flex: 1 1 0; min-height: 0; width: 100%; }
 
   @media (max-width: 899px) {
     /* ให้ .sim-zone เป็นลูกของ .sim-row โดยตรงในเชิง layout จึงค้างจอ (sticky) ได้ตลอดแผงควบคุม */
@@ -39,10 +40,10 @@
   }
   .recap-strip b { color: var(--accent-secondary-fg); }
 
-  .mode-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
+  .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
   .mode-tabs .chip { border-width: var(--border-w-sm); padding: var(--space-2) var(--space-3); font: 800 var(--fs-label) var(--font); line-height: 1.25; min-height: var(--space-6); }
 
-  @media (max-width: 899px) { .mode-tabs .chip { padding-inline: var(--space-2); } }
+  @media (max-width: 899px) { .mode-tabs .chip { padding-inline: var(--space-1); } }
 
   .vec-group { margin-bottom: var(--space-3); }
   .vec-title { font: 800 var(--fs-label) var(--font); margin-bottom: var(--space-2); text-align: center; }
@@ -73,6 +74,29 @@
   .dirbtn.is-active { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-fg); box-shadow: inset 0 0 0 var(--border-w-sm) var(--btn-fg); }
   .dirbtn:disabled { opacity: .3; border-style: dashed; cursor: not-allowed; }
   .dir-note { font: 700 var(--fs-label) var(--font); color: var(--text-muted); margin: 0 0 var(--space-3); text-align: center; }
+
+  /* แผ่นเลือกทิศ v 8 ทิศในระนาบจอ (โหมดประจุเคลื่อนที่) */
+  .dirpad--flat { grid-template-areas: "a135 a90 a45" "a180 sym a0" "a225 a270 a315"; max-width: calc(var(--space-7) * 2.8); }
+  .motion-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-7) * 2.1), 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
+  .motion-row .vec-group { margin-bottom: 0; }
+
+  .steppers { display: grid; grid-template-columns: 1fr; gap: var(--space-2); align-content: center; }
+  .stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; border: var(--border-w-sm) solid var(--ink); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .stepper button { width: var(--space-6); min-height: var(--space-6); border: none; background: none; color: var(--ink); font: 900 var(--fs-eq) var(--font); cursor: pointer; }
+  .stepper button:disabled { opacity: .3; cursor: not-allowed; }
+  .stepper span { text-align: center; font: 800 var(--fs-desc) var(--font); white-space: nowrap; }
+
+  .panel-actions .btn-play, .panel-actions .btn-reset { min-height: var(--space-6); font-size: var(--fs-desc); padding-inline: var(--space-2); }
+  @media (max-width: 899px) {
+    .stepper button { width: calc(var(--space-5) + var(--space-1)); }
+    .stepper span { font-size: var(--fs-label); }
+    .actions.panel-actions { flex-wrap: wrap; }
+    .actions.panel-actions .btn-play { flex: 1 0 100%; }
+  }
+  .panel-actions .btn-reset { border-width: var(--border-w-sm); }
+  .quiz-btn { width: 100%; }
+  .quiz-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .quiz-btn[hidden] { display: none; }
 
   .eq-vec { display: block; margin-top: var(--space-2); white-space: nowrap; }
   /* สัญลักษณ์เวกเตอร์: ลูกศรเหนือตัวอักษร */
@@ -118,7 +142,7 @@
     <!-- 2. โซน simulation -->
     <div class="sim-col">
       <div class="sim-zone sim-zone--3d" id="sim-zone"></div>
-      <div class="recap-strip"><b>วิธีวางมือ:</b> <span id="recap"></span></div>
+      <div class="recap-strip"><b id="recapTitle">วิธีวางมือ:</b> <span id="recap"></span></div>
     </div>
 
     <!-- 3+4. แผงควบคุม + ค่าที่แสดง realtime -->
@@ -129,20 +153,24 @@
           <div class="tile__value"><span id="tile-value">0.00</span><span class="tile__unit" id="tile-unit">N</span></div>
         </div>
         <div class="tile tile--cyan tile--dir" id="tileDirWrap">
-          <div class="tile__label">ทิศของแรง F</div>
-          <div class="tile__value" id="tile-dir"></div>
+          <div class="tile__label" id="tile-dir-label"></div>
+          <div class="tile__value"><span id="tile-dir"></span><span class="tile__unit" id="tile-dir-unit"></span></div>
         </div>
       </div>
 
       <div class="sliders">
         <div class="mode-tabs" id="modeTabs">
           <button type="button" class="chip is-active" data-mode="force">แรงแม่เหล็ก</button>
-          <button type="button" class="chip" data-mode="field">สนามแม่เหล็กรอบลวด</button>
+          <button type="button" class="chip" data-mode="motion">ประจุเคลื่อนที่</button>
+          <button type="button" class="chip" data-mode="field">สนามรอบลวด</button>
         </div>
 
         <div id="panelBody"></div>
 
-        <div class="result-line" id="resultLine"></div>
+        <div class="panel-actions">
+          <button type="button" class="btn-reset quiz-btn" id="quizBtn"></button>
+          <div class="result-line" id="resultLine" aria-live="polite"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -156,6 +184,14 @@
     <div class="equation-card" data-eq="force-I">
       <span class="equation-card__label">แรงแม่เหล็กต่อลวดตัวนำ</span>
       <span class="equation-card__formula">F = ILB sin θ<span class="eq-vec"><span class="vec">F</span> = I<span class="vec">L</span> × <span class="vec">B</span></span></span>
+    </div>
+    <div class="equation-card" data-eq="motion">
+      <span class="equation-card__label">รัศมีของวงกลมที่ประจุเคลื่อนที่ (v ⊥ B)</span>
+      <span class="equation-card__formula">r = mv / (qB)<span class="eq-vec">จาก qvB = mv<sup>2</sup>/r</span></span>
+    </div>
+    <div class="equation-card" data-eq="motion">
+      <span class="equation-card__label">คาบของการเคลื่อนที่</span>
+      <span class="equation-card__formula">T = 2πm / (qB)<span class="eq-vec">ไม่ขึ้นกับ v</span></span>
     </div>
     <div class="equation-card" data-eq="field">
       <span class="equation-card__label">สนามแม่เหล็กรอบลวดตัวนำตรง</span>
@@ -174,7 +210,12 @@
       (ได้คำตอบเดียวกับการวนนิ้วทั้งสี่จาก v ไปหา B)
     </p>
     <p>
-      <b>(2) สนามแม่เหล็กรอบลวดตัวนำตรง</b> — กำมือขวารอบลวดให้หัวแม่มือชี้ทิศกระแสไฟฟ้า I ทิศที่นิ้วทั้งสี่วนคือทิศของสนามแม่เหล็ก B
+      <b>(2) ประจุเคลื่อนที่ตั้งฉากกับสนามแม่เหล็ก</b> — แรง F ตั้งฉากกับ v ตลอดเวลา จึงเปลี่ยนแค่<b>ทิศ</b>ของ v ไม่เปลี่ยนอัตราเร็ว
+      เมื่อ v เบนไป F ก็เบนตามและชี้เข้าหาจุดศูนย์กลางเสมอ ประจุจึงเคลื่อนที่เป็น<b>วงกลม</b> โดยแรงแม่เหล็กทำหน้าที่เป็นแรงสู่ศูนย์กลาง
+      ประจุบวกกับประจุลบเลี้ยวคนละทาง (ตัวเลขในหน้านี้เลือกให้คำนวณง่าย ไม่ใช่ค่าจริงของอนุภาค)
+    </p>
+    <p>
+      <b>(3) สนามแม่เหล็กรอบลวดตัวนำตรง</b> — กำมือขวารอบลวดให้หัวแม่มือชี้ทิศกระแสไฟฟ้า I ทิศที่นิ้วทั้งสี่วนคือทิศของสนามแม่เหล็ก B
       ขนาดของสนามลดลงเมื่อระยะ r จากลวดเพิ่มขึ้น
     </p>
     <p>
@@ -187,6 +228,7 @@
 <script src="../../shared/vendor/three.min.js"></script>
 <script src="../../shared/sim/hand3d.js"></script>
 <script src="../../shared/sim/vector3d.js"></script>
+<script src="../../shared/sim/charge-field.js"></script>
 <script>
   PhysicsSimLayout.mountTopbar(document.getElementById('topbar'), '../../');
 
@@ -213,7 +255,9 @@
   var state = {
     mode: 'force',
     force: { sourceType: 'v', dirI: '+x', dirB: '+y', charge: '+', I: 3, L: 0.4, B: 0.6, q: 2, v: 4 },
-    field: { dirI: '+y', I: 5, r: 0.1 }
+    motion: { into: true, charges: 'both', angle: 0, q: 1, m: 1, v: 2, B: 1 },
+    field: { dirI: '+y', I: 5, r: 0.1 },
+    hide: false // ซ่อนคำตอบให้นักเรียนทายก่อน
   };
 
   var panelBody = document.getElementById('panelBody');
@@ -226,10 +270,12 @@
   var tileDirWrapEl = document.getElementById('tileDirWrap');
   var tileDirEl = document.getElementById('tile-dir');
 
-  function showDir(text) {
+  function showSecond(label, text, unit) {
     tileDirWrapEl.classList.toggle('is-hidden', !text);
     tileGridEl.classList.toggle('tile-grid--single', !text);
+    document.getElementById('tile-dir-label').textContent = label || '';
     tileDirEl.textContent = text || '';
+    document.getElementById('tile-dir-unit').textContent = unit || '';
   }
 
   /* สีตามบทบาทบนมือ: first = เวกเตอร์ตัวแรก (นิ้วทั้งสี่), second = ตัวที่สอง (ฝ่ามือหันไปหา) — ผลลัพธ์ใช้สีเดียวกับ tile คำตอบ */
@@ -253,6 +299,31 @@
     return '<label class="numfield">' + label + '<input type="number" data-role="' + role + '" value="' + value + '" step="' + step + '"></label>';
   }
 
+  /* ---------- โหมดประจุเคลื่อนที่ ---------- */
+  var FLAT = [[0, '→', 'ขวา'], [45, '↗', 'ขวาบน'], [90, '↑', 'บน'], [135, '↖', 'ซ้ายบน'], [180, '←', 'ซ้าย'], [225, '↙', 'ซ้ายล่าง'], [270, '↓', 'ล่าง'], [315, '↘', 'ขวาล่าง']];
+  function flatLabel(deg) {
+    var d = FLAT.filter(function (x) { return x[0] === (deg + 360) % 360; })[0];
+    return d ? d[2] : 'เฉียง ' + (deg + 360) % 360 + '° จากทางขวา';
+  }
+  var KNOBS = { v: ['v', 'm/s', 2, 4], B: ['B', 'T', 1, 2], q: ['q', 'C', 1, 2], m: ['m', 'kg', 1, 2] }, KNOB_STEP = 0.5;
+  function motionPanel(s) {
+    return '<div class="field-row">' + seg('into', [['in', 'B พุ่งเข้า ×'], ['out', 'B พุ่งออก •']], s.into ? 'in' : 'out') + '</div>' +
+      '<div class="field-row">' + seg('charges', [['both', '+ และ −'], ['+', 'เฉพาะ +'], ['-', 'เฉพาะ −']], s.charges) + '</div>' +
+      '<div class="motion-row"><div class="vec-group" role="group" aria-label="ทิศของความเร็ว v" style="--btn-bg:var(--tile-accent-secondary-bg);--btn-fg:var(--accent-secondary-fg)">' +
+      '<div class="vec-title">ทิศของความเร็ว v</div><div class="dirpad dirpad--flat"><span class="dirpad__sym" aria-hidden="true"><span class="vec">v</span></span>' +
+      FLAT.map(function (d) {
+        var on = d[0] === s.angle;
+        return '<button type="button" class="dirbtn' + (on ? ' is-active' : '') + '" style="grid-area:a' + d[0] + '" aria-pressed="' + on + '" aria-label="' + d[2] + '" data-role="angle" data-key="' + d[0] + '"><span class="dicon" aria-hidden="true">' + d[1] + '</span></button>';
+      }).join('') + '</div></div><div class="steppers">' + Object.keys(KNOBS).map(function (k) {
+        var n = KNOBS[k];
+        return '<div class="stepper" role="group" aria-label="' + n[0] + '"><button type="button" data-role="' + k + '" data-key="-1" aria-label="ลด ' + n[0] + '"' + (s[k] <= n[2] ? ' disabled' : '') + '>−</button>' +
+          '<span>' + n[0] + ' = ' + s[k].toFixed(1) + ' ' + n[1] + '</span>' +
+          '<button type="button" data-role="' + k + '" data-key="1" aria-label="เพิ่ม ' + n[0] + '"' + (s[k] >= n[3] ? ' disabled' : '') + '>+</button></div>';
+      }).join('') + '</div></div>' +
+      '<div class="actions panel-actions"><button type="button" class="btn-play" data-role="play"></button>' +
+      '<button type="button" class="btn-reset" data-role="step">ทีละจังหวะ</button><button type="button" class="btn-reset" data-role="restart">เริ่มใหม่</button></div>';
+  }
+
   function renderPanel() {
     var html = '';
     if (state.mode === 'force') {
@@ -267,6 +338,8 @@
         ? numField('numQ', 'ประจุ q (C)', f.q, 0.1) + numField('numV', 'ความเร็ว v (m/s)', f.v, 0.5)
         : numField('numI', 'กระแส I (A)', f.I, 0.1) + numField('numL', 'ความยาว L (m)', f.L, 0.05)) +
         numField('numB', 'สนาม B (T)', f.B, 0.1) + '</div>';
+    } else if (state.mode === 'motion') {
+      html = motionPanel(state.motion);
     } else {
       var fl = state.field;
       html += vecGroup('ทิศของกระแสไฟฟ้า I', 'I', 'dirI', fl.dirI, 'first');
@@ -277,6 +350,28 @@
 
   var simZone = document.getElementById('sim-zone');
   var sim = SimPatterns.vector3d.create(simZone, { onViewChange: function () { refreshHomeBtn(); Sync.changed('camera'); } });
+
+  var canvas3d = simZone.querySelector('canvas');
+  var stage = document.createElement('div');
+  stage.className = 'motion-stage';
+  stage.hidden = true;
+  simZone.appendChild(stage);
+  var motion = SimPatterns.chargeField.create(stage, {
+    onPlayChange: refreshMotion,
+    onAim: function (deg) { state.motion.angle = deg; motion.restart(true); applyState(); Sync.changed('state'); Sync.changed('play'); }
+  });
+  /* ปุ่มเล่น + คำบรรยายตามจังหวะที่เลี้ยวไปแล้ว */
+  function refreshMotion() {
+    if (!motion || state.mode !== 'motion') return;
+    var st = motion.getPlayState(), btn = panelBody.querySelector('[data-role="play"]');
+    if (btn) btn.textContent = st.playing ? '❚❚ หยุด' : state.hide ? '▶ เฉลยและปล่อย' : st.t > 0 ? '▶ เล่นต่อ' : '▶ ปล่อยประจุ';
+    dragHint.textContent = (st.t > 0 || st.playing ? '' : 'ลากหัวลูกศร v เพื่อหมุนทิศ · ') + 'สัญลักษณ์ B ห่างกัน ' + motion.gap() + ' m';
+    recapEl.textContent = state.hide ? 'ใช้มือขวาทายว่า F ชี้ไปทางไหน แล้วประจุจะเลี้ยวไปทางใด'
+      : st.playing ? 'F ตั้งฉากกับ v และชี้เข้าหาจุดศูนย์กลางตลอดเวลา'
+      : st.t < 0.01 ? 'F ตั้งฉากกับ v จึงดึงให้ v เบนทิศ แต่ไม่ทำให้เร็วขึ้นหรือช้าลง'
+      : st.t < 6.2 ? 'v เบนไปแล้ว F ก็เบนตาม ยังตั้งฉากกับ v และชี้เข้าหาจุดเดิมเสมอ'
+      : 'ครบรอบ: F ชี้เข้าหาจุดศูนย์กลางเสมอ เส้นทางจึงเป็นวงกลม';
+  }
 
   /* ---------- มุมมอง: จัดมุมที่เห็นลูกศรครบให้ตามทิศที่เลือก แล้วลากหมุนต่อได้อิสระ ---------- */
   simZone.insertAdjacentHTML('beforeend',
@@ -293,7 +388,9 @@
     refreshHomeBtn();
   }
   function refreshHomeBtn() {
+    if (state.mode === 'motion') { dragHint.hidden = false; homeBtn.hidden = true; return; }
     var home = sim.isHome();
+    dragHint.textContent = 'ลากหมุนได้อิสระ';
     dragHint.hidden = !home;
     homeBtn.hidden = home;
   }
@@ -322,7 +419,7 @@
     sim.setGrip(null);
     sim.setVector('fingers', { text: names[0], role: 'first' });
     sim.setVector('palm', { text: names[1], role: 'second' });
-    sim.setVector('thumb', { text: names[2], role: 'result', place: reversed ? 'opposite' : 'tip' });
+    sim.setVector('thumb', state.hide ? null : { text: names[2], role: 'result', place: reversed ? 'opposite' : 'tip' });
     return reversed ? X.clone().negate() : X;
   }
 
@@ -338,7 +435,16 @@
   }
 
   function computeAndApply() {
-    var label, value, unit, eq, resultText, recap, dir;
+    var label, value, unit, eq, resultText, recap, dir, hide = state.hide && state.mode !== 'field';
+    var isMotion = state.mode === 'motion';
+    canvas3d.hidden = isMotion;
+    stage.hidden = !isMotion;
+    sim.setHandVisible(!hide); // ท่ามือคือคำตอบ: ซ่อนไปด้วย เหลือแค่ลูกศรโจทย์
+    document.getElementById('recapTitle').textContent = hide ? 'ทายก่อน:' : isMotion ? 'สังเกต:' : 'วิธีวางมือ:';
+    var quizBtn = document.getElementById('quizBtn');
+    quizBtn.hidden = state.mode === 'field';
+    quizBtn.textContent = state.hide ? 'เฉลย' : 'ซ่อนคำตอบ ให้ทายก่อน';
+    quizBtn.setAttribute('aria-pressed', String(state.hide));
 
     if (state.mode === 'force') {
       var f = state.force, isV = f.sourceType === 'v', neg = isV && f.charge === '-';
@@ -349,8 +455,26 @@
       value = isV ? Math.abs(f.q) * f.v * f.B : f.I * f.L * f.B;
       resultText = 'F = ' + value.toFixed(2) + ' N ทิศ' + dirLabelFromVector(dir) + (neg ? ' (ตรงข้ามหัวแม่มือ เพราะเป็นประจุลบ)' : ' (ตามหัวแม่มือ)');
       recap = 'นิ้วทั้งสี่ชี้ทิศ ' + first + ' · ฝ่ามือหันไปทาง B · หัวแม่มือชี้ทิศ F' + (neg ? ' แล้วกลับทิศ เพราะเป็นประจุลบ' : '');
-      showDir(dirLabelFromVector(dir));
+      showSecond('ทิศของแรง F', hide ? '?' : dirLabelFromVector(dir));
+      if (hide) {
+        resultText = 'แรง F ชี้ไปทางไหน? ยกมือขวาขึ้นมาวางตามทิศของ ' + first + ' และ B' + (neg ? ' (ระวัง: เป็นประจุลบ)' : '');
+        recap = 'นิ้วทั้งสี่ชี้ทิศ ' + first + ' · ฝ่ามือหันไปทาง B · แล้วดูหัวแม่มือ';
+      }
       eq = isV ? 'force-v' : 'force-I';
+    }
+
+    else if (isMotion) {
+      var mo = state.motion, list = mo.charges === 'both' ? ['+', '-'] : [mo.charges];
+      motion.set({ q: mo.q, m: mo.m, v: mo.v, B: mo.B, angle: mo.angle, into: mo.into, charges: list, reveal: !hide });
+      label = 'รัศมีวงกลม r';
+      unit = 'm';
+      value = motion.radius();
+      showSecond('คาบ T (เวลาครบรอบ)', motion.period().toFixed(2), 's');
+      resultText = hide ? 'แรง F ชี้ไปทางไหน? ยกมือขวาทายก่อนกดเฉลย'
+        : 'F = ' + (mo.q * mo.v * mo.B).toFixed(2) + ' N · ตอนปล่อย ' + list.map(function (c) {
+          return 'ประจุ' + (c === '+' ? 'บวก' : 'ลบ') + ' F ชี้' + flatLabel(mo.angle + ((c === '+') === mo.into ? 90 : 270));
+        }).join(' · ');
+      eq = 'motion';
     }
 
     else {
@@ -362,7 +486,7 @@
       value = 0.2 * fl.I / Math.max(fl.r, 0.001); // μ₀/2π = 2×10⁻⁷ T·m/A → 0.2 µT·m/A
       resultText = 'B = ' + value.toFixed(2) + ' µT ที่ระยะ r = ' + fl.r + ' m ทิศวนรอบลวดตามนิ้วทั้งสี่';
       recap = 'กำมือรอบลวด หัวแม่มือชี้ทิศ I → นิ้วทั้งสี่วนตามทิศ B';
-      showDir(null);
+      showSecond(null);
       eq = 'field';
     }
 
@@ -375,15 +499,49 @@
     tileMain.classList.toggle('tile--yellow', !isField);
     highlightEquation(eq);
     resultLineEl.textContent = resultText;
-    recapEl.textContent = recap;
-    sim.setDescription('มือขวา 3 มิติ: ' + recap + ' — ' + resultText);
+    if (isMotion) {
+      refreshMotion();
+      motion.setDescription('ประจุในสนามแม่เหล็ก' + (state.motion.into ? 'พุ่งเข้า' : 'พุ่งออก') + ' v ชี้' + flatLabel(state.motion.angle) + ' — ' + resultText);
+    } else {
+      recapEl.textContent = recap;
+      sim.setDescription((hide ? 'เวกเตอร์ 3 มิติ: ' : 'มือขวา 3 มิติ: ') + recap + ' — ' + resultText);
+    }
     refreshHome();
   }
+
+  function onMotionClick(role, key) {
+    var mo = state.motion;
+    if (role === 'play' || role === 'step') {
+      if (state.hide) { state.hide = false; applyState(); Sync.changed('state'); } // ปล่อยประจุ = เฉลย
+      motion[role]();
+    } else if (role === 'restart') motion.restart(true);
+    else {
+      if (role in KNOBS) mo[role] = Math.max(KNOBS[role][2], Math.min(KNOBS[role][3], mo[role] + KNOB_STEP * key));
+      else {
+        if (role === 'into') mo.into = key === 'in';
+        else if (role === 'charges') mo.charges = key;
+        else if (role === 'angle') mo.angle = +key;
+        motion.restart(state.hide); // เปลี่ยนโจทย์ = เริ่มจากจุดปล่อยใหม่; ปรับตัวเลข = วิ่งต่อจากตำแหน่งเดิม
+      }
+      applyState();
+      Sync.changed('state');
+      var again = panelBody.querySelector('button[data-role="' + role + '"][data-key="' + key + '"]:not(:disabled)');
+      if (again) again.focus({ preventScroll: true });
+    }
+    Sync.changed('play');
+  }
+  document.getElementById('quizBtn').addEventListener('click', function () {
+    state.hide = !state.hide;
+    if (state.hide && state.mode === 'motion') { motion.restart(true); Sync.changed('play'); }
+    applyState();
+    Sync.changed('state');
+  });
 
   panelBody.addEventListener('click', function (e) {
     var btn = e.target.closest('button[data-role]');
     if (!btn) return;
     var role = btn.dataset.role, key = btn.dataset.key;
+    if (state.mode === 'motion') { onMotionClick(role, key); return; }
     if (state.mode === 'force') {
       if (role === 'dirI') {
         // v ไปทับแนวของ B → B สลับไปอยู่แนวเดิมของ v เพื่อให้ตั้งฉากกันเสมอ
@@ -423,6 +581,8 @@
     var btn = e.target.closest('button[data-mode]');
     if (!btn) return;
     state.mode = btn.dataset.mode;
+    motion.restart(true);
+    Sync.changed('play');
     applyState();
     Sync.changed('state');
     sim.goHome();
@@ -439,8 +599,9 @@
 
   Sync.param('state', {
     get: function () { return JSON.parse(JSON.stringify(state)); },
-    set: function (v) { state = JSON.parse(JSON.stringify(v)); applyState(); }
+    set: function (v) { state = Object.assign({}, state, JSON.parse(JSON.stringify(v))); applyState(); }
   });
+  Sync.player({ get: motion.getPlayState, apply: motion.applyPlayState });
   Sync.camera({ get: sim.getView, set: function (v) { sim.setView(v); refreshHomeBtn(); } });
 
   applyState();
