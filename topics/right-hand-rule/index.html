@@ -15,28 +15,21 @@
   .sim-col .sim-zone { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding-top: var(--pad); }
   .sim-zone canvas { flex: 1 1 0; min-height: 0; border-radius: var(--radius); }
   .sim-zone canvas:focus-visible { outline: var(--border-w) solid var(--accent-primary); outline-offset: calc(var(--border-w) * -1); }
-  .drag-hint { pointer-events: none; z-index: 1; }
-  .drag-hint[hidden] { display: none; }
-
-  /* ปุ่มมุมมอง: ปุ่มติดกันเป็นแถบเดียว อยู่ใน sim-zone (ตอนนักเรียนตามครู sync.js จะล็อกไปพร้อมกัน) */
-  .view-bar {
-    display: flex; flex: none; max-width: 100%; position: relative; z-index: 1;
-    border: var(--border-w-sm) solid var(--ink); border-radius: var(--radius); background: var(--surface);
-    box-shadow: var(--shadow-sm);
+  /* แถวบนของภาพ: อยู่มุมแนะนำ = คำใบ้, หมุนเองแล้ว = ปุ่มกลับมุมแนะนำ (ที่เดียวกัน สูงเท่ากัน ภาพจึงไม่ขยับและไม่โดนบัง) */
+  .drag-hint, .home-btn {
+    position: static; order: -1; align-self: flex-start; flex: none;
+    display: flex; align-items: center; min-height: var(--space-6);
   }
-  .view-btn {
-    min-height: var(--space-6); padding: 0 var(--space-3); border: none; border-radius: calc(var(--radius) - var(--border-w-sm));
-    background: none; color: var(--ink); font: 800 var(--fs-desc) var(--font); white-space: nowrap; cursor: pointer;
-    transition: background var(--dur-fast), color var(--dur-fast);
-  }
-  .view-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .drag-hint { pointer-events: none; padding: 0 var(--space-2); font: 700 var(--fs-label) var(--font); color: var(--text-muted); }
+  .home-btn { cursor: pointer; }
+  .drag-hint[hidden], .home-btn[hidden] { display: none; }
 
   @media (max-width: 899px) {
     /* ให้ .sim-zone เป็นลูกของ .sim-row โดยตรงในเชิง layout จึงค้างจอ (sticky) ได้ตลอดแผงควบคุม */
     .sim-col { display: contents; }
     .sim-col .sim-zone { padding: var(--space-3) var(--space-3) var(--space-3); gap: var(--space-1); }
     .recap-strip { margin-bottom: var(--gap); }
-    /* มีแถบปุ่มมุมมองอยู่ใน sim-zone จึงสูงกว่าเรื่องอื่นเล็กน้อย (tile-grid ที่ค้างจอต่อท้ายอ้าง token เดียวกัน) */
+    /* มือและป้ายต้องอ่านออกบนจอเล็ก จึงสูงกว่าเรื่องอื่นเล็กน้อย (tile-grid ที่ค้างจอต่อท้ายอ้าง token เดียวกัน) */
     .sim-row { --sim-zone-h-mobile: clamp(calc(var(--space-7) * 4), 40vh, calc(var(--space-7) * 5.5)); }
   }
 
@@ -283,27 +276,30 @@
   }
 
   var simZone = document.getElementById('sim-zone');
-  var sim = SimPatterns.vector3d.create(simZone, { onViewChange: function () { onViewTouched(); Sync.changed('camera'); } });
+  var sim = SimPatterns.vector3d.create(simZone, { onViewChange: function () { refreshHomeBtn(); Sync.changed('camera'); } });
 
-  /* ---------- ปุ่มมุมมอง ---------- */
+  /* ---------- มุมมอง: จัดมุมที่เห็นลูกศรครบให้ตามทิศที่เลือก แล้วลากหมุนต่อได้อิสระ ---------- */
   simZone.insertAdjacentHTML('beforeend',
-    '<div class="sim-legend sim-legend--primary drag-hint" id="dragHint">ลากเพื่อหมุน</div>' +
-    '<div class="view-bar" id="viewBar" role="group" aria-label="มุมมอง">' +
-    [['3d', '3 มิติ'], ['front', 'ด้านหน้า']].map(function (p) {
-      return '<button type="button" class="view-btn" data-view="' + p[0] + '">' + p[1] + '</button>';
-    }).join('') + '</div>');
-  var viewBar = document.getElementById('viewBar');
-  function refreshViewBar() {
-    var active = sim.getPreset();
-    Array.prototype.forEach.call(viewBar.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === active)); });
+    '<div class="drag-hint" id="dragHint">ลากหมุนได้อิสระ</div>' +
+    '<button type="button" class="sim-legend sim-legend--primary home-btn" id="homeBtn" hidden>↺ กลับมุมแนะนำ</button>');
+  var dragHint = document.getElementById('dragHint'), homeBtn = document.getElementById('homeBtn');
+  /* [เยื้องขวา, วัดจากด้านบน] องศา — เลือกจากการวัดว่ามุมไหนเห็นลูกศรทั้งสามชัดที่สุดโดยมือไม่บัง (key = ทิศ v หรือ I + ทิศ B)
+     อยู่ในช่วง 20–40° เท่านั้น เพื่อให้ตำแหน่งบนจอตรงกับแผ่นเลือกทิศเสมอ */
+  var VIEW_DEFAULT = [40, 58], VIEW_FIELD = [30, 64];
+  var VIEW_FOR = { '-x+y': [35, 46], '+y+x': [20, 64], '-y+x': [20, 76], '-z+x': [40, 64], '-z+y': [40, 46] };
+  function refreshHome() {
+    var v = state.mode === 'field' ? VIEW_FIELD : VIEW_FOR[state.force.dirI + state.force.dirB] || VIEW_DEFAULT;
+    sim.setHome(v[0], v[1]);
+    refreshHomeBtn();
   }
-  function onViewTouched() {
-    document.getElementById('dragHint').hidden = true;
-    refreshViewBar();
+  function refreshHomeBtn() {
+    var home = sim.isHome();
+    dragHint.hidden = !home;
+    homeBtn.hidden = home;
   }
-  viewBar.addEventListener('click', function (e) {
-    var btn = e.target.closest('button[data-view]');
-    if (btn) sim.setPreset(btn.dataset.view);
+  homeBtn.addEventListener('click', function () {
+    sim.goHome();
+    simZone.querySelector('canvas').focus({ preventScroll: true });
   });
 
   function highlightEquation(key) {
@@ -381,7 +377,7 @@
     resultLineEl.textContent = resultText;
     recapEl.textContent = recap;
     sim.setDescription('มือขวา 3 มิติ: ' + recap + ' — ' + resultText);
-    refreshViewBar();
+    refreshHome();
   }
 
   panelBody.addEventListener('click', function (e) {
@@ -403,6 +399,7 @@
     renderPanel();
     computeAndApply();
     Sync.changed('state');
+    if (role === 'dirI' || role === 'dirB') sim.goHome(); // เปลี่ยนทิศ = จัดมุมให้ใหม่; เปลี่ยนอย่างอื่น = มุมเดิม
   });
 
   panelBody.addEventListener('input', function (e) {
@@ -428,6 +425,7 @@
     state.mode = btn.dataset.mode;
     applyState();
     Sync.changed('state');
+    sim.goHome();
   });
 
   /* sync class is-active ของแท็บโหมด + แผง + การคำนวณ — ใช้ทั้ง handler และ Sync */
@@ -443,9 +441,10 @@
     get: function () { return JSON.parse(JSON.stringify(state)); },
     set: function (v) { state = JSON.parse(JSON.stringify(v)); applyState(); }
   });
-  Sync.camera({ get: sim.getView, set: function (v) { sim.setView(v); refreshViewBar(); } });
+  Sync.camera({ get: sim.getView, set: function (v) { sim.setView(v); refreshHomeBtn(); } });
 
   applyState();
+  sim.goHome();
 </script>
 </body>
 </html>

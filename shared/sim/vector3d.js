@@ -1,7 +1,7 @@
 /* shared/sim/vector3d.js — เวกเตอร์ 3 มิติ หมุนดูได้ ด้วยโมเดลมือขวา 3D (Three.js)
    ใช้ผ่าน window.SimPatterns.vector3d.create(container, options)
    container ต้องมี class "sim-zone" อยู่แล้ว (โครงหน้าเป็นคนใส่) — module นี้เติมแค่ <canvas>
-   ปุ่มมุมมองเป็นของหน้าเรื่อง (เรียก setPreset / getPreset)
+   หน้าเรื่องเป็นคนบอก "มุมแนะนำ" (setHome / goHome / isHome) — ผู้ใช้ลากหมุนต่อได้อิสระรอบตัว
    generic: ไม่รู้เรื่องฟิสิกส์/สูตร — หน้าเรื่อง (topic page) เป็นคนคำนวณ cross product/สูตร แล้วสั่ง orient/label ผ่าน API นี้
    ใช้ design token เท่านั้น (สี resolve จาก CSS custom property ตอน runtime) ห้ามฝัง hex ตรงๆ
    ต้องโหลด shared/vendor/three.min.js และ shared/sim/hand3d.js ก่อนไฟล์นี้
@@ -159,13 +159,7 @@
     grip: [50, 80, 45]  // กำรอบเส้นลวด/แกนหมุน
   };
 
-  /* มุมกล้องสำเร็จรูป (องศา): theta = หันรอบแกนตั้ง, phi = มุมก้มจากแกนตั้ง */
-  var PRESETS = {
-    '3d': { theta: 24, phi: 70 },
-    front: { theta: 0, phi: 90 }
-  };
-  /* กล้องอยู่ฝั่งหน้าเสมอ: ไม่ว่าจะหมุนอย่างไร "ขวา" อยู่ทางขวาของจอ และ "บน" อยู่ข้างบน (ตรงกับปุ่มเลือกทิศ) */
-  var THETA_MAX = 70 * DEG, PHI_MIN = 15 * DEG, PHI_MAX = 120 * DEG;
+  var PHI_MIN = 5 * DEG, PHI_MAX = 175 * DEG; // หมุนได้รอบตัว เว้นแค่ขั้วบน/ล่างไม่ให้ภาพพลิก
   var FIT_RADIUS = 2.7, FLOOR_Y = -1.95;
 
   /* ===================== FACTORY ===================== */
@@ -198,19 +192,21 @@
     var scene = new THREE.Scene();
     var dirty = true;
 
-    /* ---------- กล้อง: cur ไล่ตาม goal แบบนุ่ม — ลากเปลี่ยนทั้งคู่ทันที, preset/setView เปลี่ยนเฉพาะ goal ---------- */
+    /* ---------- กล้อง: cur ไล่ตาม goal แบบนุ่ม — ลากเปลี่ยนทั้งคู่ทันที, goHome/setView เปลี่ยนเฉพาะ goal ---------- */
     var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
     scene.add(camera);
-    var start = PRESETS['3d'];
-    var goal = { theta: start.theta * DEG, phi: start.phi * DEG, zoom: 1 };
+    var home = { theta: 30 * DEG, phi: 65 * DEG };
+    var goal = { theta: home.theta, phi: home.phi, zoom: 1 };
     var cur = { theta: goal.theta, phi: goal.phi, zoom: 1 };
 
-    function clampTheta(t) { return Math.max(-THETA_MAX, Math.min(THETA_MAX, t)); }
+    function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
     function clampPhi(p) { return Math.max(PHI_MIN, Math.min(PHI_MAX, p)); }
     var labelScale = 1; // จอเตี้ย (มือถือ): ขยายป้ายให้ตัวอักษรยังอ่านออก
+    function fitDistance() {
+      return (canvas.clientHeight < 320 ? FIT_RADIUS * 0.92 : FIT_RADIUS) / Math.tan(camera.fov * DEG / 2) / Math.min(1, camera.aspect);
+    }
     function updateCamera() {
-      var fit = (canvas.clientHeight < 320 ? FIT_RADIUS * 0.92 : FIT_RADIUS) / Math.tan(camera.fov * DEG / 2) / Math.min(1, camera.aspect);
-      camera.position.setFromSphericalCoords(fit / cur.zoom, cur.phi, cur.theta);
+      camera.position.setFromSphericalCoords(fitDistance() / cur.zoom, cur.phi, cur.theta);
       camera.lookAt(0, 0, 0);
       camera.updateMatrixWorld(); // อัปเดต matrixWorldInverse ด้วย
       dirty = true;
@@ -218,12 +214,12 @@
     function viewChanged() { if (options.onViewChange) options.onViewChange(); }
 
     function goTo(theta, phi) {
-      goal.theta = clampTheta(Math.atan2(Math.sin(theta), Math.cos(theta)));
+      goal.theta = cur.theta + wrap(theta - cur.theta); // หมุนทางที่สั้นกว่าเสมอ
       goal.phi = clampPhi(phi);
       dirty = true;
     }
     function orbitBy(dTheta, dPhi) {
-      goal.theta = cur.theta = clampTheta(cur.theta + dTheta);
+      goal.theta = cur.theta = cur.theta + dTheta;
       goal.phi = cur.phi = clampPhi(cur.phi + dPhi);
       updateCamera();
       viewChanged();
@@ -231,6 +227,7 @@
     function zoomBy(factor) {
       goal.zoom = Math.max(0.7, Math.min(1.8, goal.zoom * factor));
       dirty = true;
+      viewChanged();
     }
 
     function resize() {
@@ -243,6 +240,7 @@
       Object.keys(vectors).forEach(function (k) { vectors[k].label.userData.setScale(ls); });
       loopLabel.userData.setScale(ls);
       updateCamera();
+      recenter();
     }
 
     /* ---------- ลากหมุน (1 นิ้ว/เมาส์) · บีบซูม (2 นิ้ว) · Ctrl+ล้อ ซูม · ดับเบิลคลิก/แตะสองครั้ง สลับ 1×/1.5× · ลูกศรคีย์บอร์ดหมุน ---------- */
@@ -294,7 +292,7 @@
       else if (e.key === 'ArrowDown') orbitBy(0, step);
       else if (e.key === '+' || e.key === '=') zoomBy(1.2);
       else if (e.key === '-') zoomBy(1 / 1.2);
-      else if (e.key === '0' || e.key === 'Home') setPreset('3d');
+      else if (e.key === '0' || e.key === 'Home') goHome();
       else return;
       e.preventDefault();
     });
@@ -359,17 +357,32 @@
       mat.color.copy(COLORS[role]);
     }
 
-    /* เลื่อนมือให้ "มือ + เวกเตอร์ทั้งชุด" อยู่กลางฉากเสมอ — กล้องจึงไม่ต้องขยับตอนเปลี่ยนทิศ และไม่มีอะไรหลุดขอบ */
-    var center = new THREE.Vector3(), curCenter = new THREE.Vector3();
-    function recenter() {
-      var box = new THREE.Box3().setFromPoints([hand.at(-44, -24, -14), hand.at(122, 150, 50)]);
+    /* เลื่อนมือให้ "มือ + เวกเตอร์ทั้งชุด" อยู่กลางภาพเมื่อมองจากมุมแนะนำ (คิดจากขอบเขตที่เห็นบนจอจริง รวม perspective) */
+    var center = new THREE.Vector3(), curCenter = new THREE.Vector3(), centerStale = true;
+    function recenter() { centerStale = true; settled = false; }
+    function computeCenter() {
+      centerStale = false;
+      var pts = [hand.anchors.thumbTip.clone()];
+      [-44, 44].forEach(function (x) { [-24, 165].forEach(function (y) { [-16, 16].forEach(function (z) { pts.push(hand.at(x, y, z)); }); }); });
       Object.keys(vectors).forEach(function (k) {
         var v = vectors[k];
-        if (v.group.visible) box.expandByPoint(v.group.position.clone().addScaledVector(v.dir, v.len + 0.7)); // + ที่ว่างของป้ายชื่อ
+        if (v.group.visible) pts.push(v.group.position.clone().addScaledVector(v.dir, v.len + 0.35 + 0.35 * labelScale)); // + ที่ว่างของป้ายชื่อ
       });
-      if (gripGroup.visible) box.expandByPoint(hand.at(-120, WIRE_Y, WIRE_Z));
-      box.getCenter(center);
-      settled = false;
+      if (gripGroup.visible) [-1, 1].forEach(function (a) {
+        [-120, 150].forEach(function (x) { pts.push(hand.at(x, WIRE_Y, WIRE_Z + a * 32), hand.at(x, WIRE_Y + a * 32, WIRE_Z)); });
+      });
+      // แกนกล้องที่มุมแนะนำ: x = ขวาของจอ, y = บนของจอ, z = เข้าหาผู้ดู
+      var toView = new THREE.Quaternion().setFromEuler(new THREE.Euler(home.phi - Math.PI / 2, home.theta, 0, 'YXZ')).invert().multiply(targetQuaternion);
+      pts.forEach(function (p) { p.applyQuaternion(toView); });
+      var c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3()), dist = fitDistance();
+      for (var i = 0; i < 4; i++) {
+        var b = new THREE.Box2().setFromPoints(pts.map(function (p) {
+          var w = dist / (dist - p.z + c.z);
+          return new THREE.Vector2((p.x - c.x) * w, (p.y - c.y) * w);
+        })).getCenter(new THREE.Vector2());
+        c.x += b.x; c.y += b.y;
+      }
+      center.copy(c.applyQuaternion(toView.invert()));
     }
 
     /* setVector(part, null) = ซ่อน | { text, role: 'first'|'second'|'result', place, vector }
@@ -459,8 +472,8 @@
 
     function setBasis(X, Y, Z) {
       var q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-      if (Math.abs(q.dot(targetQuaternion)) < 0.9999) settled = false;
       targetQuaternion.copy(q);
+      recenter();
       dirty = true;
     }
     function setPose(name) {
@@ -470,10 +483,19 @@
     }
 
     /* ---------- มุมมอง ---------- */
-    function setPreset(name) {
-      goTo(PRESETS[name].theta * DEG, PRESETS[name].phi * DEG);
+    // มุมแนะนำ (องศา): theta = เยื้องขวาจากด้านหน้า, phi = วัดจากด้านบน — setHome ไม่ขยับกล้อง ต้องเรียก goHome เอง
+    function setHome(theta, phi) {
+      home = { theta: theta * DEG, phi: phi * DEG };
+      recenter();
+      dirty = true;
+    }
+    function goHome() {
+      goTo(home.theta, home.phi);
       goal.zoom = 1;
       viewChanged();
+    }
+    function isHome() {
+      return Math.abs(wrap(goal.theta - home.theta)) < 0.02 && Math.abs(goal.phi - home.phi) < 0.02 && Math.abs(goal.zoom - 1) < 0.02;
     }
 
     /* มุมกล้อง (ไม่รวมซูม — ซูมเป็นของแต่ละเครื่อง) ใช้ซิงก์ห้องเรียน; setView ไม่เรียก onViewChange */
@@ -483,12 +505,6 @@
     function setView(v) {
       if (!v) return;
       goTo(isFinite(v.theta) ? +v.theta : goal.theta, isFinite(v.phi) ? +v.phi : goal.phi);
-    }
-    // ชื่อ preset ที่ตรงกับมุมปัจจุบัน (null = มุมที่ผู้ใช้หมุนเอง)
-    function getPreset() {
-      return Object.keys(PRESETS).filter(function (k) {
-        return Math.abs(goal.theta - PRESETS[k].theta * DEG) < 0.02 && Math.abs(goal.phi - PRESETS[k].phi * DEG) < 0.02;
-      })[0] || null;
     }
 
     /* ---------- theme ---------- */
@@ -599,6 +615,7 @@
       }
 
       if (!settled) {
+        if (centerStale) computeCenter();
         handRoot.quaternion.slerp(targetQuaternion, ease(7, dt));
         var aligned = handRoot.quaternion.angleTo(targetQuaternion) < 0.06;
         var left = 0;
@@ -638,8 +655,9 @@
       setPose: setPose,
       setVector: setVector,
       setGrip: setGrip,
-      setPreset: setPreset,
-      getPreset: getPreset,
+      setHome: setHome,
+      goHome: goHome,
+      isHome: isHome,
       zoomBy: zoomBy,
       getView: getView,
       setView: setView,

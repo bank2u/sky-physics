@@ -10,7 +10,7 @@ description: คลังแบบแผน simulation ที่ใช้ซ้�
 ## Pattern ที่มี (อัปเดตเมื่อเพิ่ม)
 - `graph.js` — วาดกราฟ x-y, รองรับ realtime update + เส้นกริด (ใช้ token `--grid`)
 - `projectile.js` — วิถีการเคลื่อนที่แบบโพรเจกไทล์ ปรับมุม/ความเร็ว
-- `vector3d.js` — เวกเตอร์ 3 มิติบนมือขวา หมุนดูได้: ท่า แบมือ/กำมือ, มุมมองสำเร็จรูป `setPreset('3d'|'front')`, ลาก/บีบซูม (`window.SimPatterns.vector3d`) — ต้องโหลด `hand3d.js` ก่อน
+- `vector3d.js` — เวกเตอร์ 3 มิติบนมือขวา หมุนดูได้: ท่า แบมือ/กำมือ, มุมแนะนำ `setHome(theta, phi)` + `goHome()` / `isHome()` (หน้าเรื่องกำหนด), ลาก/บีบซูม (`window.SimPatterns.vector3d`) — ต้องโหลด `hand3d.js` ก่อน
 - `hand3d.js` — โมเดลมือขวา 3 มิติ สัดส่วนตามกระดูกจริง งอนิ้วได้ (`window.SimPatterns.hand3d`, ใช้โดย `vector3d.js`)
 - `refraction.js` — รังสีตกกระทบ/หักเห/สะท้อนกลับหมดภายใน ปรับมุมตกกระทบและดัชนีหักเหของตัวกลาง 2 ฝั่ง (กฎของสเนลล์ + มุมวิกฤต)
 - `motion-graphs.js` — รถวิ่งบนถนนตรง + กราฟ x-t/v-t/a-t วาดสดตามเวลาจริง แกนเวลาร่วมกัน (`window.SimPatterns.motionGraphs`)
